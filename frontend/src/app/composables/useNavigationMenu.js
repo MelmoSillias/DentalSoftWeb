@@ -42,14 +42,19 @@ export function useNavigationMenu() {
             }
         ];
 
-        if (hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_MEDECIN'])) {
+        const canAccessAgendaAndPatients = hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_MEDECIN']);
+        const canAccessPatientCommunications = hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_RECEPTIONNISTE']);
+
+        if (canAccessAgendaAndPatients || canAccessPatientCommunications) {
             const agendaItems = [];
-            agendaItems.push({
-                label: 'Rendez-Vous',
-                icon: 'pi pi-fw pi-calendar',
-                iconKey: 'agenda-rendezvous',
-                to: router.resolve({ name: 'agenda-rendezvous' }).href
-            });
+            if (canAccessAgendaAndPatients) {
+                agendaItems.push({
+                    label: 'Rendez-Vous',
+                    icon: 'pi pi-fw pi-calendar',
+                    iconKey: 'agenda-rendezvous',
+                    to: router.resolve({ name: 'agenda-rendezvous' }).href
+                });
+            }
             if (isAdmin.value) {
                 agendaItems.push({
                     label: 'Evenements',
@@ -58,13 +63,16 @@ export function useNavigationMenu() {
                     to: router.resolve({ name: 'agenda-evenements' }).href
                 });
             }
+            if (canAccessPatientCommunications) {
+                agendaItems.push({ label: 'Messagerie', icon: 'pi pi-fw pi-inbox', iconKey: 'vitrine-messagerie', to: '/vitrine/messagerie' });
+            }
             menu.push({ label: 'Agenda', items: agendaItems });
         }
 
-        if (hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_MEDECIN'])) {
-            menu.push({
-                label: 'Patients',
-                items: [
+        if (canAccessAgendaAndPatients || canAccessPatientCommunications) {
+            const patientItems = [];
+            if (canAccessAgendaAndPatients) {
+                patientItems.push(
                     {
                         label: 'Liste',
                         icon: 'pi pi-fw pi-users',
@@ -77,8 +85,15 @@ export function useNavigationMenu() {
                         iconKey: 'patients-dossier',
                         to: router.resolve({ name: 'patients-dossier', params: { patientId: null } }).href
                     }
-                ]
-            });
+                );
+            }
+            if (canAccessPatientCommunications) {
+                patientItems.push(
+                    { label: 'Les avis patients', icon: 'pi pi-fw pi-star', iconKey: 'avis-retours', to: '/vitrine/avis-patients' },
+                    { label: 'Portail Patient', icon: 'pi pi-fw pi-id-card', iconKey: 'vitrine-portails', to: '/vitrine/portail-patient' }
+                );
+            }
+            menu.push({ label: 'Patients', items: patientItems });
         }
 
         if (hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_MEDECIN'])) {
@@ -137,16 +152,6 @@ export function useNavigationMenu() {
             });
         }
 
-        if (hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_RECEPTIONNISTE'])) {
-            menu.push({
-                label: 'Vitrine',
-                items: [
-                    { label: 'Messagerie', icon: 'pi pi-fw pi-inbox', iconKey: 'vitrine-messagerie', to: '/vitrine/messagerie' },
-                    { label: 'Les avis patients', icon: 'pi pi-fw pi-star', iconKey: 'avis-retours', to: '/vitrine/avis-patients' },
-                    { label: 'Portail Patient', icon: 'pi pi-fw pi-id-card', iconKey: 'vitrine-portails', to: '/vitrine/portail-patient' }
-                ]
-            });
-        }
 
         const adminItems = [];
         if (isAdmin.value) {

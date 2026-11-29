@@ -6,8 +6,8 @@ import InputText from 'primevue/inputtext';
 import Textarea from 'primevue/textarea';
 import Select from 'primevue/select';
 import Dialog from 'primevue/dialog';
-import Message from 'primevue/message';
 import Tag from 'primevue/tag';
+import { useToast } from 'primevue/usetoast';
 import PageShell from '@/app/components/layout/PageShell.vue';
 import PageHeader from '@/app/components/layout/PageHeader.vue';
 import PageSection from '@/app/components/layout/PageSection.vue';
@@ -22,6 +22,7 @@ import { useAuthStore } from '@/domains/auth/stores/auth.js';
 
 const route = useRoute();
 const auth = useAuthStore();
+const toast = useToast();
 const { onNotificationReceived } = useMercureNotifications();
 const canConfigure = computed(() => auth.user?.roles?.includes('ROLE_ADMIN'));
 const items = ref([]);
@@ -35,8 +36,6 @@ const search = ref('');
 const status = ref('all');
 const busy = ref(false);
 const loading = ref(true);
-const error = ref('');
-const info = ref('');
 const connected = ref(false);
 const settingsOpen = ref(false);
 const settings = ref({ email: '', host: '', username: '', password: '' });
@@ -44,14 +43,20 @@ const reply = ref('');
 const phone = ref('');
 const channel = ref('email');
 const statuses = [
-    { label: 'Tous', value: 'all' },
-    { label: 'Non lus', value: 'new' },
-    { label: 'Lus', value: 'read' },
-    { label: 'Traités', value: 'handled' }
+    { label: 'Tous', value: 'all', severity: 'secondary' },
+    { label: 'Non lus', value: 'new', severity: 'warn' },
+    { label: 'Lus', value: 'read', severity: 'info' },
+    { label: 'Répondus', value: 'replied', severity: 'success' },
+    { label: 'Traités', value: 'handled', severity: 'secondary' }
 ];
 const labels = { new: 'Non lu', read: 'Lu', handled: 'Traité' };
-const filtered = computed(() => items.value.filter((m) => (status.value === 'all' || m.status === status.value) && `${m.sender} ${m.subject} ${m.body}`.toLowerCase().includes(search.value.trim().toLowerCase())));
-const newCount = computed(() => items.value.filter((m) => m.status === 'new').length);
+const hasReplies = (message) => Boolean(message.replies?.length);
+const matchesStatus = (message, filter) => filter === 'all' || (filter === 'replied' ? hasReplies(message) : message.status === filter);
+const filtered = computed(() => {
+    const query = search.value.trim().toLowerCase();
+    return items.value.filter((message) => matchesStatus(message, status.value) && `${message.sender} ${message.subject} ${message.body}`.toLowerCase().includes(query));
+});
+const mailCounts = computed(() => Object.fromEntries(statuses.map(({ value }) => [value, items.value.filter((message) => matchesStatus(message, value)).length])));
 const date = (value) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
 const shortDate = (value) => new Date(value).toLocaleDateString('fr-FR', { dateStyle: 'short' });
 
@@ -83,13 +88,11 @@ function refreshInbox() {
 
 async function run(action) {
     busy.value = true;
-    error.value = '';
-    info.value = '';
     try {
         await refreshRequest;
         await action();
     } catch (e) {
-        error.value = getHttpErrorMessage(e, 'Impossible de terminer cette opération.');
+        toast.add({ severity: 'error', summary: 'Erreur', detail: getHttpErrorMessage(e, 'Impossible de terminer cette opération.'), life: 5000 });
     } finally {
         busy.value = false;
         if (refreshPending) refreshInbox();
@@ -122,14 +125,15 @@ async function connect() {
         settings.value.password = '';
         connected.value = true;
         settingsOpen.value = false;
-        info.value = 'Email de contact connecté.';
+        toast.add({ severity: 'success', summary: 'Email de contact connecté', life: 4000 });
     });
 }
 async function sync() {
     await run(async () => {
-        const result = await syncMailbox();
+        const { imported } = await syncMailbox();
         await load();
-        info.value = `${result.imported} nouveau(x) message(s) importé(s).`;
+        const detail = imported === 0 ? 'Aucun nouveau message.' : imported === 1 ? '1 nouveau message importé.' : `${imported} nouveaux messages importés.`;
+        toast.add({ severity: 'success', summary: 'Synchronisation terminée', detail, life: 4000 });
     });
 }
 async function send() {
@@ -138,7 +142,7 @@ async function send() {
     await run(async () => {
         replace(await replyToMessage(id, payload));
         if (selectedId.value === id) reply.value = '';
-        info.value = payload.channel === 'sms' ? 'SMS ajouté à la file d’envoi.' : 'Réponse confiée au serveur email.';
+        toast.add({ severity: 'success', summary: payload.channel === 'sms' ? 'SMS ajouté à la file d’envoi' : 'Réponse confiée au serveur email', life: 4000 });
     });
 }
 const unsubscribe = onNotificationReceived((notification) => {
@@ -151,6 +155,14 @@ onMounted(async () => {
         connected.value = config.configured;
         settings.value = { ...settings.value, ...config, password: '' };
         await load();
+        if (!connected.value) {
+            toast.add({
+                severity: 'info',
+                summary: 'Email non connecté',
+                detail: canConfigure.value ? 'Connectez l’email de contact pour recevoir les demandes de rendez-vous du site.' : 'Un administrateur doit connecter l’email de contact pour recevoir les demandes du site.',
+                life: 6000
+            });
+        }
     });
     loading.value = false;
 });
@@ -182,13 +194,13 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
                 </template>
             </PageHeader>
         </template>
-        <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
-        <Message v-if="info" severity="success" :closable="false">{{ info }}</Message>
-        <Message v-if="!loading && !connected" severity="info" :closable="false">{{
-            canConfigure ? 'Connectez l’email de contact pour recevoir les demandes de rendez-vous du site.' : 'Un administrateur doit connecter l’email de contact pour recevoir les demandes du site.'
-        }}</Message>
         <PageSection class="mailbox-frame" title="Boîte de réception">
-            <template #headerActions><Tag :value="loading ? 'Connexion…' : connected ? 'Email connecté' : 'Email non connecté'" :severity="connected ? 'success' : 'secondary'" :icon="connected ? 'pi pi-check-circle' : 'pi pi-envelope'" /></template>
+            <template #headerActions>
+                <div v-if="!loading" class="mail-counts" role="status">
+                    <Tag v-for="{ label, value, severity } in statuses" :key="value" :value="`${value === 'all' ? 'Total' : label} : ${mailCounts[value]}`" :severity="severity" />
+                </div>
+                <Tag :value="loading ? 'Connexion…' : connected ? 'Email connecté' : 'Email non connecté'" :severity="connected ? 'success' : 'secondary'" :icon="connected ? 'pi pi-check-circle' : 'pi pi-envelope'" />
+            </template>
             <div class="mailbox" :class="{ 'mailbox--selected': selected }">
                 <aside ref="mailList" class="mail-list" aria-label="Liste des messages" :aria-busy="loading">
                     <div class="mail-filters">
@@ -199,10 +211,6 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
                             </IconField>
                             <Select v-model="status" :options="statuses" option-label="label" option-value="value" aria-label="Filtrer par statut" size="small" />
                         </div>
-                        <p v-if="!loading" class="mail-count" role="status">
-                            <span>{{ filtered.length }} message{{ filtered.length === 1 ? '' : 's' }}</span>
-                            <span v-if="newCount" class="mail-unread-count">{{ newCount }} non lu{{ newCount === 1 ? '' : 's' }} au total</span>
-                        </p>
                     </div>
                     <div class="mail-results">
                         <div v-if="loading" class="mail-loading"><Skeleton v-for="n in 4" :key="n" height="3.5rem" /></div>
@@ -332,17 +340,10 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
     flex-shrink: 0;
     min-width: 6.25rem;
 }
-.mail-count {
+.mail-counts {
     display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.25rem 0.625rem;
-    margin: 0.5rem 0 0;
-    color: var(--text-color-secondary);
-    font-size: 0.75rem;
-}
-.mail-unread-count {
-    font-weight: 600;
+    gap: 0.375rem;
 }
 .mail-results,
 .conversation {
