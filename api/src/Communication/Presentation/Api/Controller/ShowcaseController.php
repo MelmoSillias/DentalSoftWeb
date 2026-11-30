@@ -51,6 +51,13 @@ final class ShowcaseController extends AbstractController
         return $this->json(['items' => array_map(fn(ShowcaseMessage $m) => $m->toArray(), $messages)]);
     }
 
+    #[Route('/messages/unread-count', name: 'messages_unread_count', methods: ['GET'])]
+    public function unreadCount(): JsonResponse
+    {
+        $count = $this->em->getRepository(ShowcaseMessage::class)->count(['status' => 'new']);
+        return $this->json(['count' => $count], headers: ['Cache-Control' => 'no-store']);
+    }
+
     #[Route('/messages/sync', name: 'sync', methods: ['POST'])]
     public function sync(#[Autowire(service: 'limiter.vitrine_mail_sync')] RateLimiterFactory $limiter): JsonResponse
     {

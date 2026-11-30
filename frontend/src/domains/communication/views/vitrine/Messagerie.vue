@@ -19,9 +19,11 @@ import { getHttpErrorMessage } from '@/shared/api/http.js';
 import { getMailbox, saveMailbox, getMessages, syncMailbox, setMessageStatus, replyToMessage } from '@/domains/communication/services/vitrineService.js';
 import { useMercureNotifications } from '@/shared/realtime/useMercureNotifications.js';
 import { useAuthStore } from '@/domains/auth/stores/auth.js';
+import { useMailboxStore } from '@/domains/communication/stores/mailbox.js';
 
 const route = useRoute();
 const auth = useAuthStore();
+const mailbox = useMailboxStore();
 const toast = useToast();
 const { onNotificationReceived } = useMercureNotifications();
 const canConfigure = computed(() => auth.user?.roles?.includes('ROLE_ADMIN'));
@@ -66,6 +68,7 @@ function preview(body) {
 }
 function replace(item) {
     items.value = items.value.map((m) => (m.id === item.id ? item : m));
+    void mailbox.refreshUnreadCount();
 }
 let refreshRequest;
 let refreshPending = false;
@@ -131,6 +134,7 @@ async function connect() {
 async function sync() {
     await run(async () => {
         const { imported } = await syncMailbox();
+        void mailbox.refreshUnreadCount();
         await load();
         const detail = imported === 0 ? 'Aucun nouveau message.' : imported === 1 ? '1 nouveau message importé.' : `${imported} nouveaux messages importés.`;
         toast.add({ severity: 'success', summary: 'Synchronisation terminée', detail, life: 4000 });

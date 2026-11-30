@@ -3,12 +3,14 @@
 namespace App\Tests\Communication;
 
 use App\Communication\Presentation\Api\Controller\ShowcaseController;
+use App\Communication\Domain\Entity\ShowcaseMessage;
 use App\Communication\Application\Service\ShowcaseMailbox;
 use App\IdentityAccess\Domain\Entity\User;
 use App\Patient\Presentation\Api\Controller\Portal\AppreciationController;
 use App\Patient\Domain\Entity\Appreciation;
 use App\Patient\Domain\Entity\Patient;
 use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\EntityRepository;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpFoundation\Request;
@@ -41,6 +43,19 @@ final class ShowcaseTest extends TestCase
         $controller = new ShowcaseController($em, $mailbox);
         $controller->setContainer(new Container());
         return $controller;
+    }
+
+    public function testUnreadCountUsesAllNewMessages(): void
+    {
+        $repository = $this->createMock(EntityRepository::class);
+        $repository->expects(self::once())->method('count')->with(['status' => 'new'])->willReturn(501);
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects(self::once())->method('getRepository')->with(ShowcaseMessage::class)->willReturn($repository);
+
+        $response = $this->controller($em)->unreadCount();
+
+        self::assertSame(['count' => 501], json_decode($response->getContent(), true));
+        self::assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
     }
 
     public function testResetGeneratesRandomPasswordAndPersistsOnlyHash(): void

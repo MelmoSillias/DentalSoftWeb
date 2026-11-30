@@ -6,7 +6,7 @@ import { computed } from 'vue';
 /**
  * Shared role-filtered navigation model for classic sidebar and hub cards.
  */
-export function useNavigationMenu() {
+export function useNavigationMenu({ mailboxUnreadCount } = {}) {
     const auth = useAuthStore();
     const { isInternetFeaturesEnabled } = useInternetFeatures();
     const roles = computed(() => auth.user?.roles || []);
@@ -16,6 +16,7 @@ export function useNavigationMenu() {
     const isAdmin = computed(() => hasRole('ROLE_ADMIN'));
     const isMedecin = computed(() => hasRole('ROLE_MEDECIN'));
     const isReception = computed(() => hasAnyRole(['ROLE_RECEPTION', 'ROLE_RECEPTIONNISTE', 'ROLE_SECRETAIRE']));
+    const canAccessPatientCommunications = computed(() => hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_RECEPTIONNISTE']));
 
     const settingsSection = {
         label: 'Paramètres',
@@ -43,9 +44,8 @@ export function useNavigationMenu() {
         ];
 
         const canAccessAgendaAndPatients = hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_MEDECIN']);
-        const canAccessPatientCommunications = hasAnyRole(['ROLE_ADMIN', 'ROLE_RECEPTION', 'ROLE_RECEPTIONNISTE']);
 
-        if (canAccessAgendaAndPatients || canAccessPatientCommunications) {
+        if (canAccessAgendaAndPatients || canAccessPatientCommunications.value) {
             const agendaItems = [];
             if (canAccessAgendaAndPatients) {
                 agendaItems.push({
@@ -63,13 +63,13 @@ export function useNavigationMenu() {
                     to: router.resolve({ name: 'agenda-evenements' }).href
                 });
             }
-            if (canAccessPatientCommunications) {
-                agendaItems.push({ label: 'Messagerie', icon: 'pi pi-fw pi-inbox', iconKey: 'vitrine-messagerie', to: '/vitrine/messagerie' });
+            if (canAccessPatientCommunications.value) {
+                agendaItems.push({ label: 'Messagerie', icon: 'pi pi-fw pi-inbox', iconKey: 'vitrine-messagerie', to: '/vitrine/messagerie', badge: mailboxUnreadCount?.value });
             }
             menu.push({ label: 'Agenda', items: agendaItems });
         }
 
-        if (canAccessAgendaAndPatients || canAccessPatientCommunications) {
+        if (canAccessAgendaAndPatients || canAccessPatientCommunications.value) {
             const patientItems = [];
             if (canAccessAgendaAndPatients) {
                 patientItems.push(
@@ -87,7 +87,7 @@ export function useNavigationMenu() {
                     }
                 );
             }
-            if (canAccessPatientCommunications) {
+            if (canAccessPatientCommunications.value) {
                 patientItems.push(
                     { label: 'Les avis patients', icon: 'pi pi-fw pi-star', iconKey: 'avis-retours', to: '/vitrine/avis-patients' },
                     { label: 'Portail Patient', icon: 'pi pi-fw pi-id-card', iconKey: 'vitrine-portails', to: '/vitrine/portail-patient' }
@@ -236,6 +236,7 @@ export function useNavigationMenu() {
         roles,
         isAdmin,
         isMedecin,
-        isReception
+        isReception,
+        canAccessPatientCommunications
     };
 }
