@@ -127,6 +127,19 @@ test('mandatory PWA lock rejects reads and mutations before the canonical transp
     assert.equal(context.sends(), 1);
 });
 
+test('a definite mailbox or SMS failure keeps the server explanation and is not an uncertain confirmation', async () => {
+    const context = setup();
+    const error = {
+        response: { status: 422, data: { error: 'Envoi SMS impossible : le Client ID et le secret API sont manquants. Ouvrez Administration → API SMS, renseignez les identifiants du fournisseur, puis enregistrez.' } },
+        config: { method: 'post', url: '/vitrine/messages/4/reply' }
+    };
+    assert.equal(context.getMessage(error), error.response.data.error);
+    await assert.rejects(context.reject(error));
+    await new Promise(setImmediate);
+    assert.equal(context.mutationIssues(), 0);
+    assert.equal(error.message, error.response.data.error);
+});
+
 test('PWA lock errors preserve the session and do not report network or uncertain mutations', async () => {
     const context = setup();
     const error = Object.assign(new Error('Mise à jour obligatoire'), { code: 'PWA_UPDATE_REQUIRED', config: { method: 'post' } });

@@ -5,6 +5,7 @@ namespace App\Tests\Communication;
 use App\Communication\Application\Service\NotificationService;
 use App\Communication\Application\Service\ShowcaseMailbox;
 use App\Communication\Infrastructure\Console\SyncShowcaseMailboxCommand;
+use App\Communication\Infrastructure\Integration\MailboxSmtpClient;
 use App\Communication\Infrastructure\Security\MailboxCredentialCipher;
 use App\Communication\Infrastructure\Security\MailboxHostPolicy;
 use App\Settings\Application\Service\InternetFeaturesGate;
@@ -75,7 +76,8 @@ final class SyncShowcaseMailboxCommandTest extends TestCase
             (new \ReflectionClass(NotificationService::class))->newInstanceWithoutConstructor(),
             new InternetFeaturesGate($online),
             $this->cacheDir,
-            new MailboxHostPolicy([]),
+            $policy = new MailboxHostPolicy([]),
+            new MailboxSmtpClient($policy),
         );
     }
 

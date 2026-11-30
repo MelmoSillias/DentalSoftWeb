@@ -8,6 +8,7 @@ use App\Settings\Application\Service\InternetFeaturesGate;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use App\Communication\Infrastructure\Integration\MailboxImapConnection;
+use App\Communication\Infrastructure\Integration\MailboxSmtpClient;
 use App\Communication\Infrastructure\Integration\MailboxTlsStream;
 use App\Communication\Infrastructure\Security\MailboxCredentialCipher;
 use App\Communication\Infrastructure\Security\MailboxHostPolicy;
@@ -20,7 +21,7 @@ final class ShowcaseMailbox
 
     public function __construct(private EntityManagerInterface $em, private MailboxCredentialCipher $crypto,
         private NotificationService $notifications, private InternetFeaturesGate $internet,
-        #[Autowire('%kernel.cache_dir%')] private string $cacheDir, private MailboxHostPolicy $hostPolicy) {}
+        #[Autowire('%kernel.cache_dir%')] private string $cacheDir, private MailboxHostPolicy $hostPolicy, private MailboxSmtpClient $smtp) {}
 
     public function config(bool $secret = false): array
     {
@@ -222,11 +223,12 @@ final class ShowcaseMailbox
     public function sendEmail(ShowcaseMessage $message, string $body): void
     {
         if (!$this->internet->isEnabled()) { throw new \RuntimeException($this->internet->disabledMessage()); }
-        $from = $this->config()['email'] ?? '';
-        if (!self::validEmail($from) || !self::validEmail($message->sender)) { throw new \RuntimeException('Adresse email de réponse invalide.'); }
+        $config = $this->config(true);
+        $from = $config['email'] ?? '';
+        if (!self::validEmail($from) || !self::validEmail($message->sender)) { throw new \RuntimeException('Envoi email impossible : l’adresse du cabinet ou celle du patient est invalide.'); }
+        if (!$this->isConfigured($config)) { throw new \RuntimeException('Envoi email impossible : l’email de contact n’est pas connecté. Un administrateur doit l’enregistrer dans Messagerie.'); }
+        $password = $this->crypto->decrypt($config['password'], $this->credentialContext($config));
         $subject = mb_encode_mimeheader('Re: '.preg_replace('/[\x00-\x1f\x7f]/', '', $message->subject), 'UTF-8');
-        if (!mail($message->sender, $subject, $body, ['From' => $from, 'Reply-To' => $from, 'Content-Type' => 'text/plain; charset=UTF-8'])) {
-            throw new \RuntimeException('Le serveur email a refusé l’envoi. Vérifiez la configuration du transport PHP mail.');
-        }
+        $this->smtp->send($config['host'], $config['username'], $password, $from, $message->sender, $subject, $body);
     }
 }

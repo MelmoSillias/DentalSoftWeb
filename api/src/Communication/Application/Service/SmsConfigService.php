@@ -161,11 +161,26 @@ final class SmsConfigService
         $config ??= $this->getConfig();
 
         if (!$config->isEnabled()) {
-            return ['valid' => false, 'message' => 'Le module SMS est désactivé.'];
+            return ['valid' => false, 'message' => 'Envoi SMS impossible : le module SMS est désactivé. Activez-le dans Administration → API SMS.'];
         }
 
-        if (!$config->getClientId() || !$this->getClientSecret($config)) {
-            return ['valid' => false, 'message' => 'Configuration SMS incomplète (identifiants API manquants).'];
+        $encryptedSecret = $config->getClientSecretEncrypted() ?? '';
+        $secret = $this->getClientSecret($config);
+        if ($encryptedSecret !== '' && ($secret === null || $secret === '')) {
+            return ['valid' => false, 'message' => 'Envoi SMS impossible : le secret API est enregistré mais illisible. Ressaisissez-le dans Administration → API SMS. Un changement de APP_SECRET empêche de relire l’ancien secret.'];
+        }
+
+        $missing = [];
+        if (!$config->getClientId()) {
+            $missing[] = 'le Client ID';
+        }
+        if ($secret === null || $secret === '') {
+            $missing[] = 'le secret API';
+        }
+        if ($missing !== []) {
+            $details = count($missing) === 2 ? 'le Client ID et le secret API sont manquants' : $missing[0].' est manquant';
+
+            return ['valid' => false, 'message' => 'Envoi SMS impossible : '.$details.'. Ouvrez Administration → API SMS, renseignez les identifiants du fournisseur, puis enregistrez.'];
         }
 
         return match ($config->getProvider()) {
@@ -180,7 +195,7 @@ final class SmsConfigService
     private function validateOrangeConfig(SmsProviderConfig $config): array
     {
         if (!$config->getSenderAddress()) {
-            return ['valid' => false, 'message' => 'Configuration SMS incomplète (Client ID / Secret / Sender).'];
+            return ['valid' => false, 'message' => 'Envoi SMS impossible : l’adresse d’expéditeur est vide. Renseignez-la dans Administration → API SMS, au format international (ex. tel:+2230000).'];
         }
 
         if (!$this->looksLikePhoneAddress((string) $config->getSenderAddress())) {
@@ -207,7 +222,7 @@ final class SmsConfigService
     {
         $senderId = trim((string) ($config->getSenderName() ?? ''));
         if ($senderId === '') {
-            return ['valid' => false, 'message' => 'Configuration AfrikSms incomplète (SenderId requis).'];
+            return ['valid' => false, 'message' => 'Envoi SMS impossible : le SenderId AfrikSms est vide. Renseignez-le dans Administration → API SMS (11 caractères maximum).'];
         }
 
         if (!$this->looksLikeSenderName($senderId)) {

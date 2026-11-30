@@ -1,5 +1,9 @@
 parameters:
-    app.mercure.topic.base: '%env(MERCURE_PUBLIC_URL)%/instances/%env(MERCURE_TOPIC_NAMESPACE)%'
+    # Mercure 1.x returns 400 when a topic path starts with the hub path
+    # /.well-known/mercure, whatever the host. Topics use the public origin only.
+    # https://mercure.rocks/spec#publication
+    app.mercure.topic.origin: '%env(mercure_topic_origin:MERCURE_PUBLIC_URL)%'
+    app.mercure.topic.base: '%app.mercure.topic.origin%/instances/%env(MERCURE_TOPIC_NAMESPACE)%'
 
 mercure:
     hubs:

@@ -5,7 +5,7 @@ namespace App\Communication\Infrastructure\Mercure;
 use Psr\Cache\CacheItemPoolInterface;
 
 /**
- * Ouvre un circuit temporaire apres des echecs reseau/serveur Mercure.
+ * Ouvre un circuit temporaire apres une panne reseau ou une reponse 429/5xx du hub.
  */
 final class MercureCircuitBreaker
 {

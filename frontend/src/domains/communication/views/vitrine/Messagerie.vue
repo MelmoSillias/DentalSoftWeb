@@ -89,13 +89,14 @@ function refreshInbox() {
         });
 }
 
-async function run(action) {
+async function run(action, onError) {
     busy.value = true;
     try {
         await refreshRequest;
         await action();
     } catch (e) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: getHttpErrorMessage(e, 'Impossible de terminer cette opération.'), life: 5000 });
+        if (onError) onError(e);
+        else toast.add({ severity: 'error', summary: 'Erreur', detail: getHttpErrorMessage(e, 'Impossible de terminer cette opération.'), life: 6000 });
     } finally {
         busy.value = false;
         if (refreshPending) refreshInbox();
@@ -143,11 +144,27 @@ async function sync() {
 async function send() {
     const id = selectedId.value;
     const payload = { body: reply.value, channel: channel.value, phone: phone.value };
-    await run(async () => {
-        replace(await replyToMessage(id, payload));
-        if (selectedId.value === id) reply.value = '';
-        toast.add({ severity: 'success', summary: payload.channel === 'sms' ? 'SMS ajouté à la file d’envoi' : 'Réponse confiée au serveur email', life: 4000 });
-    });
+    const sms = payload.channel === 'sms';
+    await run(
+        async () => {
+            replace(await replyToMessage(id, payload));
+            if (selectedId.value === id) reply.value = '';
+            toast.add({
+                severity: 'success',
+                summary: sms ? 'SMS mis en file' : 'Email envoyé',
+                detail: sms ? 'Le SMS a été ajouté à la file d’envoi. Il partira lorsque le service SMS traitera la file.' : 'Le serveur mail a accepté la réponse. Cela confirme la prise en charge, pas encore la lecture par le patient.',
+                life: 5000
+            });
+        },
+        (error) => {
+            toast.add({
+                severity: 'error',
+                summary: sms ? 'SMS non envoyé' : 'Email non envoyé',
+                detail: getHttpErrorMessage(error, sms ? 'Le SMS n’a pas été mis en file.' : 'La réponse email n’a pas été envoyée.'),
+                life: 12000
+            });
+        }
+    );
 }
 const unsubscribe = onNotificationReceived((notification) => {
     if (notification.link?.startsWith('/vitrine/messagerie?message=')) refreshInbox();

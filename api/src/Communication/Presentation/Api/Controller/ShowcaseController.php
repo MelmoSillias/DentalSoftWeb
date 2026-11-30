@@ -99,11 +99,11 @@ final class ShowcaseController extends AbstractController
                 return $this->json(['error' => 'Téléphone invalide ou SMS supérieur à 160 caractères.'], 400);
             }
             $result = $sms->queueManual($phone, $body, type: 'vitrine', source: 'vitrine', metadata: ['messageId' => $id]);
-            if (!$result['success']) { return $this->json(['error' => $result['error']], 503); }
+            if (!$result['success']) { return $this->json(['error' => $result['error'] ?: 'Envoi SMS impossible.'], 422); }
             $delivery = ['status' => 'queued', 'queueId' => $result['queueId']];
         } else {
             try { $this->mailbox->sendEmail($message, $body); }
-            catch (\RuntimeException $e) { return $this->json(['error' => $e->getMessage()], 503); }
+            catch (\RuntimeException $e) { return $this->json(['error' => $e->getMessage()], 422); }
         }
         $message->replies[] = ['channel' => $channel, 'body' => $body, 'recipient' => $channel === 'sms' ? $phone : $message->sender,
             'date' => (new \DateTimeImmutable())->format(DATE_ATOM), 'delivery' => $delivery, 'userId' => $this->getUser()?->getId()];

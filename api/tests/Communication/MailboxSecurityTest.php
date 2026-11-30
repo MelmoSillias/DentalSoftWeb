@@ -2,6 +2,7 @@
 
 namespace App\Tests\Communication;
 
+use App\Communication\Infrastructure\Integration\MailboxSmtpClient;
 use App\Communication\Infrastructure\Security\MailboxCredentialCipher;
 use App\Communication\Infrastructure\Security\MailboxHostPolicy;
 use App\Communication\Infrastructure\Security\VitrineVoter;
@@ -87,7 +88,8 @@ final class MailboxSecurityTest extends TestCase
         $em->method('getRepository')->willReturn($repository);
         $em->expects(self::never())->method('persist');
         $notifications = (new \ReflectionClass(NotificationService::class))->newInstanceWithoutConstructor();
-        $mailbox = new ShowcaseMailbox($em, new MailboxCredentialCipher('secret'), $notifications, new InternetFeaturesGate(true), sys_get_temp_dir(), new MailboxHostPolicy(['imap.one.example', 'imap.two.example']));
+        $policy = new MailboxHostPolicy(['imap.one.example', 'imap.two.example']);
+        $mailbox = new ShowcaseMailbox($em, new MailboxCredentialCipher('secret'), $notifications, new InternetFeaturesGate(true), sys_get_temp_dir(), $policy, new MailboxSmtpClient($policy));
         self::assertArrayNotHasKey('password', $mailbox->config());
         $this->expectException(\InvalidArgumentException::class);
         $this->expectExceptionMessage('Ressaisissez');

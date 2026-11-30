@@ -48,7 +48,7 @@ final class NotificationTopicGenerator
 
         return sprintf(
             '%s/instances/%s',
-            rtrim($this->publicHubUrl, '/'),
+            MercureTopicOrigin::fromPublicUrl($this->publicHubUrl),
             rawurlencode($namespace)
         );
     }

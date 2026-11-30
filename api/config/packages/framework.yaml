@@ -4,9 +4,12 @@ framework:
 
     # Note that the session will be started ONLY if you read or write from it.
     session: true
-    profiler: 
+    profiler:
         enabled: true
         collect: true
+        # Symfony 7.3: leaving this unset (default false) is deprecated.
+        # https://symfony.com/doc/7.3/reference/configuration/framework.html#collect-serializer-data
+        collect_serializer_data: true
 
     #esi: true
     #fragments: true

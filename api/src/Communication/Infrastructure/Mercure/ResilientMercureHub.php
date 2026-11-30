@@ -60,7 +60,8 @@ final class ResilientMercureHub implements HubInterface
 
             return $result;
         } catch (\Throwable $exception) {
-            if ($this->shouldOpenCircuit($exception)) {
+            $opensCircuit = $this->shouldOpenCircuit($exception);
+            if ($opensCircuit) {
                 $this->circuitBreaker->recordFailure();
             }
 
@@ -70,21 +71,69 @@ final class ResilientMercureHub implements HubInterface
                 'topics' => $update->getTopics(),
                 'type' => $update->getType(),
                 'circuit' => $this->circuitBreaker->status(),
-                'opensCircuit' => $this->shouldOpenCircuit($exception),
+                'opensCircuit' => $opensCircuit,
+                ...$this->httpFailureContext($exception),
             ]);
 
             return '';
         }
     }
 
+    /**
+     * A 4xx is a rejected update (invalid topic, JWT). It will not recover by
+     * dropping the next publications. Only hub outages open the circuit.
+     */
     private function shouldOpenCircuit(\Throwable $exception): bool
     {
-        if ($exception instanceof HttpExceptionInterface) {
-            $statusCode = $exception->getResponse()->getStatusCode();
-
-            return $statusCode >= 500 || $statusCode === 429;
+        $statusCode = $this->httpStatus($exception);
+        if ($statusCode === null) {
+            return true;
         }
 
-        return true;
+        return $statusCode === 429 || $statusCode >= 500;
+    }
+
+    /**
+     * @return array{statusCode?: int, hubResponse?: string}
+     */
+    private function httpFailureContext(\Throwable $exception): array
+    {
+        $http = $this->httpException($exception);
+        if ($http === null) {
+            return [];
+        }
+
+        $context = ['statusCode' => $http->getResponse()->getStatusCode()];
+
+        try {
+            $body = $http->getResponse()->getContent(false);
+        } catch (\Throwable) {
+            return $context;
+        }
+
+        if (is_string($body) && $body !== '') {
+            $context['hubResponse'] = substr($body, 0, 500);
+        }
+
+        return $context;
+    }
+
+    private function httpStatus(\Throwable $exception): ?int
+    {
+        return $this->httpException($exception)?->getResponse()->getStatusCode();
+    }
+
+    private function httpException(\Throwable $exception): ?HttpExceptionInterface
+    {
+        $current = $exception;
+        while ($current !== null) {
+            if ($current instanceof HttpExceptionInterface) {
+                return $current;
+            }
+
+            $current = $current->getPrevious();
+        }
+
+        return null;
     }
 }
