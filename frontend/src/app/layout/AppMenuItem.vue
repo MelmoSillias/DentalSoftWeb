@@ -1,5 +1,4 @@
 <script setup>
-import Badge from 'primevue/badge';
 import { useLayout } from '@/app/layout/composables/layout.js';
 import { onBeforeMount, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
@@ -102,7 +101,7 @@ function checkActiveRoute(item) {
                     >
                         <i :class="child.icon" class="layout-menuitem-icon"></i>
                         <span class="layout-menuitem-text">{{ child.label }}</span>
-                        <Badge v-if="child.badge > 0" :value="child.badge" aria-hidden="true" />
+                        <span v-if="child.badge > 0" class="layout-menuitem-badge" aria-hidden="true">{{ child.badge > 99 ? '99+' : child.badge }}</span>
                         <span v-if="child.badge > 0" class="sr-only">{{ child.badge }} {{ child.badge === 1 ? 'e-mail non lu' : 'e-mails non lus' }}</span>
                     </router-link>
                 </template>
