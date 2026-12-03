@@ -22,7 +22,7 @@ final class MailboxImapConnectionTest extends TestCase
             'TAG4 OK search completed',
             '* 1 FETCH (RFC822.SIZE 2097153 UID 31)',
             'TAG5 OK oversized metadata',
-            '* 2 FETCH (UID 32 RFC822.SIZE 500 INTERNALDATE " 7-Nov-2026 10:00:00 +0200" ENVELOPE (NIL "=?UTF-8?Q?Nouvelle_demande_de_rendez-vous?=" ((NIL NIL "cabinet" "example.org")) NIL ((NIL NIL "patient" "example.org")) NIL NIL NIL NIL NIL) BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 5 1))',
+            '* 2 FETCH (UID 32 RFC822.SIZE 500 INTERNALDATE " 7-Nov-2026 10:00:00 +0200" ENVELOPE (NIL "=?UTF-8?Q?Nouvelle_demande_de_rendez-vous?=" ((NIL NIL "cabinet" "example.org")) NIL ((NIL NIL "patient" "example.org")) NIL NIL NIL "<parent@example.org>" "<msg@example.org>") BODYSTRUCTURE ("TEXT" "PLAIN" ("CHARSET" "UTF-8") NIL NIL "7BIT" 5 1))',
             'TAG6 OK metadata completed',
             '* 2 FETCH (BODY[TEXT]<0> {5}',
             'Hello UID 32)',
@@ -40,6 +40,8 @@ final class MailboxImapConnectionTest extends TestCase
             self::assertNotNull($metadata);
             self::assertSame('Nouvelle demande de rendez-vous', $metadata['subject']);
             self::assertSame('patient@example.org', $metadata['sender']);
+            self::assertSame('<parent@example.org>', $metadata['inReplyTo']);
+            self::assertSame('<msg@example.org>', $metadata['messageId']);
             self::assertSame('2026-11-07T08:00:00+00:00', $metadata['receivedAt']->format(DATE_ATOM));
             self::assertSame('PLAIN', MailboxImapConnection::value($metadata['structure']->tokenAt(1)));
             self::assertSame('Hello', $imap->readTextPart(32, 'TEXT'));

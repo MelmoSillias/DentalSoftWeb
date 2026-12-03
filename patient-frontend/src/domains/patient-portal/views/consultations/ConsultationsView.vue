@@ -213,20 +213,14 @@ const visibleItems = computed(() =>
 
 <template>
     <section class="space-y-4">
-        <div class="page-hero">
-            <div>
-                <h2 class="hero-title">Consultations</h2>
-                <p class="muted m-0 text-sm">
-                    Historique de vos séances et formulaire d'appréciation
-                    après clôture.
-                </p>
-            </div>
+        <header class="page-head">
+            <h1 class="page-title">Consultations</h1>
             <Tag
                 v-if="!loading && closedWithoutFeedback.length > 0"
                 :value="`${closedWithoutFeedback.length} avis en attente`"
                 severity="warn"
             />
-        </div>
+        </header>
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -242,10 +236,10 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="grid gap-3">
-            <Skeleton height="6rem" border-radius="16px" />
-            <Skeleton height="6rem" border-radius="16px" />
-            <Skeleton height="6rem" border-radius="16px" />
+        <div v-if="loading" class="record-list" aria-hidden="true">
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
         </div>
 
         <div
@@ -273,72 +267,61 @@ const visibleItems = computed(() =>
                 "
             />
         </div>
-        <div v-else-if="!loadError" class="grid gap-3">
-            <div
+        <div v-else-if="!loadError" class="record-list" role="table">
+            <div class="record-head cols-consult" role="row">
+                <span>Consultation</span>
+                <span>Date</span>
+                <span>Praticien</span>
+                <span>Statut</span>
+                <span></span>
+            </div>
+            <article
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="consult-card"
+                class="record cols-consult"
+                :class="{ 'is-open': expandedId === item.id }"
+                role="row"
             >
-                <div
-                    class="consult-accent"
-                    :class="
-                        Number(item.statut || 0) === 1
-                            ? 'accent-closed'
-                            : 'accent-open'
-                    "
-                />
-                <div class="consult-body">
-                    <div class="consult-top">
-                        <div>
-                            <p class="m-0 font-semibold">
-                                {{ item.type || 'Consultation' }}
-                            </p>
-                            <p class="m-0 text-sm muted mt-1">
-                                {{ formatDate(item.date) }} ·
-                                {{ item?.medecin?.nom || '--' }}
-                            </p>
-                        </div>
-                        <Tag
-                            :value="statusLabel(item.statut)"
-                            :severity="
-                                Number(item.statut || 0) === 1
-                                    ? 'success'
-                                    : 'info'
-                            "
-                        />
-                    </div>
+                <div class="cell-lead">
+                    <span class="cell-title">{{ item.type || 'Consultation' }}</span>
+                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || '--' }}</span>
+                </div>
+                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
+                <span class="cell-text cell-extra">{{ item?.medecin?.nom || '--' }}</span>
+                <span class="cell-status">
+                    <Tag
+                        :value="statusLabel(item.statut)"
+                        :severity="Number(item.statut || 0) === 1 ? 'success' : 'info'"
+                    />
+                    <button
+                        type="button"
+                        class="action-mobile"
+                        :aria-expanded="expandedId === item.id"
+                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Options'"
+                        @click="toggleDetail(item.id)"
+                    >
+                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
+                    </button>
+                </span>
+                <span class="cell-actions">
+                    <button
+                        type="button"
+                        class="action-desktop"
+                        :aria-expanded="expandedId === item.id"
+                        @click="toggleDetail(item.id)"
+                    >
+                        {{ expandedId === item.id ? 'Masquer' : 'Actes' }}
+                    </button>
+                </span>
 
                     <p
                         v-if="item.noteSeance"
-                        class="m-0 text-sm muted consult-note"
+                        class="cell-span cell-note row-more"
                     >
                         {{ item.noteSeance }}
                     </p>
 
-                    <!-- Bouton détail actes -->
-                    <button
-                        type="button"
-                        class="detail-toggle-btn"
-                        :aria-expanded="expandedId === item.id"
-                        @click="toggleDetail(item.id)"
-                    >
-                        <i
-                            class="pi"
-                            :class="
-                                expandedId === item.id
-                                    ? 'pi-chevron-up'
-                                    : 'pi-list'
-                            "
-                        />
-                        {{
-                            expandedId === item.id
-                                ? 'Masquer les actes'
-                                : 'Voir les actes'
-                        }}
-                    </button>
-
-                    <!-- Détail actes -->
-                    <div v-if="expandedId === item.id" class="actes-detail">
+                    <div v-if="expandedId === item.id" class="cell-span actes-detail">
                         <div
                             v-if="loadingDetail[item.id]"
                             class="actes-loading"
@@ -406,7 +389,7 @@ const visibleItems = computed(() =>
 
                     <div
                         v-if="Number(item.statut || 0) === 1"
-                        class="feedback-zone"
+                        class="cell-span feedback-zone row-more"
                     >
                         <Message
                             v-if="appreciationByConsultation[item.id]"
@@ -466,8 +449,7 @@ const visibleItems = computed(() =>
                             />
                         </div>
                     </div>
-                </div>
-            </div>
+            </article>
         </div>
     </section>
 

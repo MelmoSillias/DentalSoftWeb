@@ -74,7 +74,7 @@ final class MailboxImapConnection extends ImapConnection
         return $uids;
     }
 
-    /** @return array{subject: string, sender: string, receivedAt: \DateTimeImmutable, structure: ListData}|null */
+    /** @return array{subject: string, sender: string, receivedAt: \DateTimeImmutable, structure: ListData, messageId: string, inReplyTo: string}|null */
     public function messageMetadata(int $uid): ?array
     {
         $data = $this->fetchData($uid, ['RFC822.SIZE', 'INTERNALDATE', 'ENVELOPE', 'BODYSTRUCTURE']);
@@ -92,6 +92,8 @@ final class MailboxImapConnection extends ImapConnection
             'sender' => self::firstAddress($envelope->tokenAt(4)) ?: self::firstAddress($envelope->tokenAt(2)),
             'receivedAt' => ($receivedAt ?: new \DateTimeImmutable())->setTimezone(new \DateTimeZone('UTC')),
             'structure' => $structure,
+            'inReplyTo' => self::value($envelope->tokenAt(8)),
+            'messageId' => self::value($envelope->tokenAt(9)),
         ];
     }
 

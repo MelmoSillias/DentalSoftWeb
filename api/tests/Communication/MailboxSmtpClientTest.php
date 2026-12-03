@@ -40,6 +40,41 @@ final class MailboxSmtpClientTest extends TestCase
         self::assertStringNotContainsString("\n.bonjour", $sent);
     }
 
+    public function testDeliveryAddsThreadingHeadersAndStripsInjectedBreaks(): void
+    {
+        $link = new ScriptedSmtpLink([
+            "220 ready\r\n",
+            "250 AUTH LOGIN\r\n",
+            "334 VXNlcm5hbWU6\r\n",
+            "334 UGFzc3dvcmQ6\r\n",
+            "235 accepted\r\n",
+            "250 sender\r\n",
+            "250 recipient\r\n",
+            "354 go ahead\r\n",
+            "250 queued\r\n",
+        ]);
+        $client = new MailboxSmtpClient(new MailboxHostPolicy(['imap.example.org']));
+        $client->deliver(
+            $link,
+            true,
+            'contact@example.org',
+            'app-password',
+            'contact@example.org',
+            'patient@example.org',
+            'Re: demande',
+            'bonjour',
+            "<abc@example.org>\r\nBcc: evil@example.org",
+            '<parent@example.org>',
+            '<root@example.org> <parent@example.org>',
+        );
+
+        $sent = implode("\n", $link->commands);
+        self::assertStringContainsString('Message-ID: <abc@example.org>Bcc: evil@example.org', $sent);
+        self::assertStringContainsString('In-Reply-To: <parent@example.org>', $sent);
+        self::assertStringContainsString('References: <root@example.org> <parent@example.org>', $sent);
+        self::assertNotContains('Bcc: evil@example.org', $link->commands);
+    }
+
     public function testPlainSessionWithoutStartTlsIsRetriedOnTheOtherPort(): void
     {
         $link = new ScriptedSmtpLink(["220 ready\r\n", "250 PIPELINING\r\n"]);

@@ -10,11 +10,6 @@ const auth = useAuthStore();
 const initials = computed(() =>
     (auth.user?.name || 'P').slice(0, 2).toUpperCase(),
 );
-const today = new Intl.DateTimeFormat('fr-FR', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-}).format(new Date());
 </script>
 <template>
     <header class="top-header">
@@ -22,15 +17,10 @@ const today = new Intl.DateTimeFormat('fr-FR', {
             ><BrandMark
         /></RouterLink>
         <div class="header-context">
-            <span class="eyebrow">VOTRE ESPACE PERSONNEL</span
-            ><span class="header-page">{{ route.meta.title }}</span>
+            <span class="header-page">{{ route.meta.title }}</span>
         </div>
         <div class="header-actions">
-            <span class="header-date"
-                ><i class="pi pi-calendar" aria-hidden="true" />{{
-                    today
-                }}</span
-            ><button
+            <button
                 class="icon-button"
                 type="button"
                 :aria-label="

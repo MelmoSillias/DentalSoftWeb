@@ -3,6 +3,7 @@
 namespace App\Communication\Presentation\Api\Controller;
 
 use App\Communication\Domain\Entity\ShowcaseMessage;
+use App\Communication\Domain\Entity\ShowcaseMessageEntry;
 use App\Communication\Application\Service\ShowcaseMailbox;
 use App\Communication\Application\Service\SmsService;
 use App\Communication\Infrastructure\Security\VitrineVoter;
@@ -47,8 +48,29 @@ final class ShowcaseController extends AbstractController
     #[Route('/messages', name: 'messages', methods: ['GET'])]
     public function messages(): JsonResponse
     {
-        $messages = $this->em->getRepository(ShowcaseMessage::class)->findBy([], ['receivedAt' => 'DESC'], 500);
-        return $this->json(['items' => array_map(fn(ShowcaseMessage $m) => $m->toArray(), $messages)]);
+        $ids = $this->em->createQueryBuilder()
+            ->select('m.id')
+            ->from(ShowcaseMessage::class, 'm')
+            ->orderBy('m.receivedAt', 'DESC')
+            ->setMaxResults(500)
+            ->getQuery()
+            ->getSingleColumnResult();
+        if ($ids === []) {
+            return $this->json(['items' => []]);
+        }
+        $messages = $this->em->createQueryBuilder()
+            ->select('m', 'e')
+            ->from(ShowcaseMessage::class, 'm')
+            ->leftJoin('m.entries', 'e')
+            ->where('m.id IN (:ids)')
+            ->setParameter('ids', array_map(intval(...), $ids))
+            ->orderBy('m.receivedAt', 'DESC')
+            ->addOrderBy('e.occurredAt', 'ASC')
+            ->addOrderBy('e.id', 'ASC')
+            ->getQuery()
+            ->getResult();
+
+        return $this->json(['items' => array_map(fn (ShowcaseMessage $m) => $m->toArray(), $messages)]);
     }
 
     #[Route('/messages/unread-count', name: 'messages_unread_count', methods: ['GET'])]
@@ -64,7 +86,7 @@ final class ShowcaseController extends AbstractController
         if (!$limiter->create('mailbox')->consume()->isAccepted()) return $this->json(['error' => 'Synchronisation trop fréquente. Réessayez dans une minute.'], 429, ['Retry-After' => '60']);
         try { return $this->json(['imported' => $this->mailbox->sync()]); }
         catch (\InvalidArgumentException $e) { return $this->json(['error' => $e->getMessage()], 400); }
-        catch (\RuntimeException $e) { return $this->json(['error' => $e->getMessage()], 503); }
+        catch (\RuntimeException $e) { return $this->json(['error' => $e->getMessage()], 422); }
     }
 
     #[Route('/messages/{id}', name: 'message_status', requirements: ['id' => '\d+'], methods: ['PATCH'])]
@@ -93,6 +115,9 @@ final class ShowcaseController extends AbstractController
             return $this->json(['error' => 'Choisissez un canal et saisissez une réponse (10 000 caractères maximum).'], 400);
         }
         $delivery = ['status' => 'accepted'];
+        $rfcMessageId = null;
+        $inReplyTo = null;
+        $senderAddress = '';
         if ($channel === 'sms') {
             $phone = trim((string) ($data['phone'] ?? ''));
             if (!preg_match('/^\+?[0-9]{8,15}$/D', $phone) || mb_strlen($body) > 160) {
@@ -102,12 +127,26 @@ final class ShowcaseController extends AbstractController
             if (!$result['success']) { return $this->json(['error' => $result['error'] ?: 'Envoi SMS impossible.'], 422); }
             $delivery = ['status' => 'queued', 'queueId' => $result['queueId']];
         } else {
-            try { $this->mailbox->sendEmail($message, $body); }
+            $phone = $message->sender;
+            try { $sent = $this->mailbox->sendEmail($message, $body); }
             catch (\RuntimeException $e) { return $this->json(['error' => $e->getMessage()], 422); }
+            $rfcMessageId = $sent['rfcMessageId'];
+            $inReplyTo = $sent['inReplyTo'];
+            $senderAddress = $sent['from'];
         }
-        $message->replies[] = ['channel' => $channel, 'body' => $body, 'recipient' => $channel === 'sms' ? $phone : $message->sender,
-            'date' => (new \DateTimeImmutable())->format(DATE_ATOM), 'delivery' => $delivery, 'userId' => $this->getUser()?->getId()];
-        $message->status = 'handled';
+        $user = $this->getUser();
+        $entry = new ShowcaseMessageEntry();
+        $entry->direction = 'out';
+        $entry->channel = $channel;
+        $entry->body = $body;
+        $entry->occurredAt = new \DateTimeImmutable();
+        $entry->sender = $senderAddress;
+        $entry->recipient = $phone;
+        $entry->rfcMessageId = $rfcMessageId;
+        $entry->inReplyTo = $inReplyTo;
+        $entry->delivery = $delivery;
+        $entry->userId = $user instanceof User ? $user->getId() : null;
+        $message->addEntry($entry);
         $this->em->flush();
         return $this->json($message->toArray());
     }

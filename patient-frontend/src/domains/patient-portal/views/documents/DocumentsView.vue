@@ -102,15 +102,9 @@ const visibleItems = computed(() =>
 
 <template>
     <section class="space-y-4">
-        <div class="page-hero">
-            <i class="pi pi-folder-open hero-icon" />
-            <div>
-                <h2 class="hero-title">Documents</h2>
-                <p class="muted m-0 text-sm">
-                    Vos factures et documents de consultation.
-                </p>
-            </div>
-        </div>
+        <header class="page-head">
+            <h1 class="page-title">Documents</h1>
+        </header>
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -126,9 +120,9 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="grid gap-3">
-            <Skeleton height="5.5rem" border-radius="16px" />
-            <Skeleton height="5.5rem" border-radius="16px" />
+        <div v-if="loading" class="record-list" aria-hidden="true">
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
         </div>
 
         <div
@@ -154,87 +148,56 @@ const visibleItems = computed(() =>
                 "
             />
         </div>
-        <div v-else-if="!loadError" class="grid gap-3">
-            <div
+        <div v-else-if="!loadError" class="record-list" role="table">
+            <div class="record-head cols-doc" role="row">
+                <span>Document</span>
+                <span>Date</span>
+                <span class="cell-num">Montant</span>
+                <span class="cell-num">Reste</span>
+                <span>Statut</span>
+                <span></span>
+            </div>
+            <article
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="doc-card"
+                class="record cols-doc"
+                :class="{ 'is-open': expandedId === item.id }"
+                role="row"
             >
-                <div class="doc-file-icon">
-                    <i class="pi pi-file-pdf" />
+                <div class="cell-lead">
+                    <span class="cell-title">Facture #{{ item.id }}</span>
+                    <span class="cell-sub mobile-only num">{{ formatDate(item.date) }} · {{ Number(item.montant || 0).toLocaleString('fr-FR') }} FCFA</span>
                 </div>
-                <div class="doc-body">
-                    <div class="doc-top">
-                        <div>
-                            <p class="m-0 font-semibold">
-                                Facture #{{ item.id }}
-                            </p>
-                            <p class="m-0 text-sm muted mt-1">
-                                {{ formatDate(item.date) }}
-                            </p>
-                        </div>
-                        <Tag
-                            :value="
-                                item.statut === 'reglee'
-                                    ? 'Réglée'
-                                    : 'Ouverte'
-                            "
-                            :severity="
-                                item.statut === 'reglee'
-                                    ? 'success'
-                                    : 'warn'
-                            "
-                        />
-                    </div>
-                    <div class="doc-amounts">
-                        <span class="amount-chip amount-total">
-                            <i class="pi pi-money-bill" />
-                            {{
-                                Number(item.montant || 0).toLocaleString(
-                                    'fr-FR',
-                                )
-                            }}
-                            FCFA
-                        </span>
-                        <span
-                            v-if="Number(item.reste || 0) > 0"
-                            class="amount-chip amount-rest"
-                        >
-                            <i class="pi pi-hourglass" />
-                            Reste:
-                            {{
-                                Number(item.reste || 0).toLocaleString(
-                                    'fr-FR',
-                                )
-                            }}
-                            FCFA
-                        </span>
-                    </div>
-
-                    <!-- Bouton détail -->
+                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
+                <span class="cell-num cell-extra">{{ Number(item.montant || 0).toLocaleString('fr-FR') }}</span>
+                <span class="cell-num cell-extra">{{ Number(item.reste || 0).toLocaleString('fr-FR') }}</span>
+                <span class="cell-status">
+                    <Tag
+                        :value="item.statut === 'reglee' ? 'Réglée' : 'Ouverte'"
+                        :severity="item.statut === 'reglee' ? 'success' : 'warn'"
+                    />
                     <button
                         type="button"
-                        class="detail-toggle-btn"
+                        class="action-mobile"
+                        :aria-expanded="expandedId === item.id"
+                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Options'"
+                        @click="toggleDetail(item.id)"
+                    >
+                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
+                    </button>
+                </span>
+                <span class="cell-actions">
+                    <button
+                        type="button"
+                        class="action-desktop"
                         :aria-expanded="expandedId === item.id"
                         @click="toggleDetail(item.id)"
                     >
-                        <i
-                            class="pi"
-                            :class="
-                                expandedId === item.id
-                                    ? 'pi-chevron-up'
-                                    : 'pi-list'
-                            "
-                        />
-                        {{
-                            expandedId === item.id
-                                ? 'Masquer les lignes'
-                                : 'Voir le détail'
-                        }}
+                        {{ expandedId === item.id ? 'Masquer' : 'Détail' }}
                     </button>
+                </span>
 
-                    <!-- Détail lignes -->
-                    <div v-if="expandedId === item.id" class="doc-detail">
+                    <div v-if="expandedId === item.id" class="cell-span doc-detail">
                         <div
                             v-if="loadingDetail[item.id]"
                             class="detail-loading"
@@ -346,8 +309,7 @@ const visibleItems = computed(() =>
                             </div>
                         </template>
                     </div>
-                </div>
-            </div>
+            </article>
         </div>
     </section>
 

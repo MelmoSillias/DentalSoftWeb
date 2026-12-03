@@ -52,11 +52,26 @@ const statuses = [
     { label: 'Traités', value: 'handled', severity: 'secondary' }
 ];
 const labels = { new: 'Non lu', read: 'Lu', handled: 'Traité' };
-const hasReplies = (message) => Boolean(message.replies?.length);
+const threadOf = (message) => {
+    if (message?.entries?.length) return message.entries;
+    if (!message?.body) return [];
+    return [{ id: `origin-${message.id}`, direction: 'in', channel: 'email', body: message.body, occurredAt: message.receivedAt, sender: message.sender, recipient: '', delivery: null }];
+};
+const lastEntry = (message) => {
+    const entries = threadOf(message);
+    return entries.length ? entries[entries.length - 1] : null;
+};
+const activityAt = (message) => lastEntry(message)?.occurredAt || message.receivedAt;
+const hasReplies = (message) => threadOf(message).some((entry) => entry.direction === 'out');
 const matchesStatus = (message, filter) => filter === 'all' || (filter === 'replied' ? hasReplies(message) : message.status === filter);
 const filtered = computed(() => {
     const query = search.value.trim().toLowerCase();
-    return items.value.filter((message) => matchesStatus(message, status.value) && `${message.sender} ${message.subject} ${message.body}`.toLowerCase().includes(query));
+    return items.value
+        .filter((message) => {
+            const haystack = [message.sender, message.subject, message.body, ...threadOf(message).map((entry) => `${entry.body} ${entry.sender} ${entry.recipient}`)].join(' ');
+            return matchesStatus(message, status.value) && haystack.toLowerCase().includes(query);
+        })
+        .sort((left, right) => new Date(activityAt(right)) - new Date(activityAt(left)));
 });
 const mailCounts = computed(() => Object.fromEntries(statuses.map(({ value }) => [value, items.value.filter((message) => matchesStatus(message, value)).length])));
 const date = (value) => new Date(value).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' });
@@ -65,6 +80,28 @@ const shortDate = (value) => new Date(value).toLocaleDateString('fr-FR', { dateS
 function preview(body) {
     const text = body?.trim().replace(/\s+/g, ' ') || 'Aucun aperçu disponible';
     return text.length > 140 ? `${text.slice(0, 140).trimEnd()}…` : text;
+}
+function extractPhone(text) {
+    const matches = text?.matchAll(/(?:\+|00)?\d[\d\s().-]{6,20}\d/g) ?? [];
+    for (const match of matches) {
+        let compact = match[0].replace(/[^\d+]/g, '');
+        if (compact.startsWith('00')) compact = `+${compact.slice(2)}`;
+        if (/^\+?[0-9]{8,15}$/.test(compact)) return compact;
+    }
+    return '';
+}
+function phoneFrom(message) {
+    for (const entry of threadOf(message)) {
+        if (entry.direction !== 'in') continue;
+        const found = extractPhone(entry.body);
+        if (found) return found;
+    }
+    return '';
+}
+function deliveryLabel(entry) {
+    if (entry.delivery?.status === 'queued') return 'En file d’envoi';
+    if (entry.delivery?.status === 'accepted') return 'Accepté par le transport';
+    return '';
 }
 function replace(item) {
     items.value = items.value.map((m) => (m.id === item.id ? item : m));
@@ -103,17 +140,17 @@ async function run(action, onError) {
     }
 }
 async function openMessage(id) {
-    if (selectedId.value === id) return;
     selectedId.value = id;
     reply.value = '';
-    phone.value = '';
+    const item = items.value.find((message) => message.id === id);
+    phone.value = item ? phoneFrom(item) : '';
     await nextTick();
     if (readingPane.value) readingPane.value.scrollTop = 0;
     if (mobileBack.value?.offsetWidth) readingTitle.value?.focus();
 }
 async function selectMessage(item) {
     if (busy.value) return;
-    await openMessage(item.id);
+    if (selectedId.value !== item.id) await openMessage(item.id);
     if (item.status === 'new') await run(async () => replace(await setMessageStatus(item.id, 'read')));
 }
 async function backToList() {
@@ -133,13 +170,16 @@ async function connect() {
     });
 }
 async function sync() {
-    await run(async () => {
-        const { imported } = await syncMailbox();
-        void mailbox.refreshUnreadCount();
-        await load();
-        const detail = imported === 0 ? 'Aucun nouveau message.' : imported === 1 ? '1 nouveau message importé.' : `${imported} nouveaux messages importés.`;
-        toast.add({ severity: 'success', summary: 'Synchronisation terminée', detail, life: 4000 });
-    });
+    await run(
+        async () => {
+            const { imported } = await syncMailbox();
+            void mailbox.refreshUnreadCount();
+            await load();
+            const summary = imported === 0 ? 'Aucun nouveau message' : imported === 1 ? '1 message importé' : `${imported} messages importés`;
+            toast.add({ severity: 'success', summary, life: 4000 });
+        },
+        () => toast.add({ severity: 'error', summary: 'Synchronisation impossible', life: 4000 })
+    );
 }
 async function send() {
     const id = selectedId.value;
@@ -149,21 +189,9 @@ async function send() {
         async () => {
             replace(await replyToMessage(id, payload));
             if (selectedId.value === id) reply.value = '';
-            toast.add({
-                severity: 'success',
-                summary: sms ? 'SMS mis en file' : 'Email envoyé',
-                detail: sms ? 'Le SMS a été ajouté à la file d’envoi. Il partira lorsque le service SMS traitera la file.' : 'Le serveur mail a accepté la réponse. Cela confirme la prise en charge, pas encore la lecture par le patient.',
-                life: 5000
-            });
+            toast.add({ severity: 'success', summary: sms ? 'SMS mis en file' : 'Email envoyé', life: 4000 });
         },
-        (error) => {
-            toast.add({
-                severity: 'error',
-                summary: sms ? 'SMS non envoyé' : 'Email non envoyé',
-                detail: getHttpErrorMessage(error, sms ? 'Le SMS n’a pas été mis en file.' : 'La réponse email n’a pas été envoyée.'),
-                life: 12000
-            });
-        }
+        () => toast.add({ severity: 'error', summary: sms ? 'SMS non envoyé' : 'Email non envoyé', life: 4000 })
     );
 }
 const unsubscribe = onNotificationReceived((notification) => {
@@ -197,11 +225,16 @@ watch(settingsOpen, (open) => {
 });
 const linkedMessageId = computed(() => Number(route.query.message) || null);
 const hasLinkedMessage = computed(() => items.value.some((item) => item.id === linkedMessageId.value));
+const openedLink = ref(null);
 watch(linkedMessageId, (id) => {
     if (id !== null && !hasLinkedMessage.value) refreshInbox();
 });
-watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
-    if (available) openMessage(id);
+watch([linkedMessageId, hasLinkedMessage, loading], ([id, available, isLoading]) => {
+    if (isLoading || !available || openedLink.value === id) return;
+    const item = items.value.find((message) => message.id === id);
+    if (!item) return;
+    openedLink.value = id;
+    void selectMessage(item);
 });
 </script>
 
@@ -246,14 +279,15 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
                                 <button class="mail-row" :class="{ unread: item.status === 'new' }" :aria-pressed="selectedId === item.id" @click="selectMessage(item)">
                                     <span class="mail-row-line">
                                         <span class="mail-subject">{{ item.subject || '(Sans objet)' }}</span>
+                                        <i v-if="lastEntry(item)?.direction === 'out'" class="pi pi-reply mail-replied" aria-hidden="true" title="Dernière réponse du cabinet" />
                                         <i v-if="item.status === 'handled'" class="pi pi-check mail-handled" aria-hidden="true" :title="labels[item.status]" />
-                                        <span class="sr-only">{{ labels[item.status] }}</span>
-                                        <time class="mail-date" :datetime="item.receivedAt" :title="date(item.receivedAt)">{{ shortDate(item.receivedAt) }}</time>
+                                        <span class="sr-only">{{ labels[item.status] }}{{ lastEntry(item)?.direction === 'out' ? ', réponse du cabinet envoyée' : '' }}</span>
+                                        <time class="mail-date" :datetime="activityAt(item)" :title="date(activityAt(item))">{{ shortDate(activityAt(item)) }}</time>
                                     </span>
                                     <span class="mail-row-line mail-snippet">
                                         <span v-if="item.sender" class="mail-sender">{{ item.sender }}</span>
                                         <span v-if="item.sender" aria-hidden="true">·</span>
-                                        <span class="mail-preview">{{ preview(item.body) }}</span>
+                                        <span class="mail-preview">{{ preview(lastEntry(item)?.body || item.body) }}</span>
                                     </span>
                                 </button>
                             </li>
@@ -276,18 +310,19 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
                             <Button v-else label="Marquer comme traité" icon="pi pi-check" severity="secondary" outlined size="small" :disabled="busy" @click="run(async () => replace(await setMessageStatus(selected.id, 'handled')))" />
                         </div>
                     </header>
-                    <div class="message-body">{{ selected.body || 'Ce message ne contient pas de version texte.' }}</div>
                     <div class="quick-links">
                         <RouterLink :to="{ name: 'agenda-rendezvous' }"><i class="pi pi-calendar" aria-hidden="true" /> Consulter l’agenda</RouterLink
                         ><RouterLink to="/vitrine/portail-patient"><i class="pi pi-user" aria-hidden="true" /> Rechercher un patient</RouterLink>
                     </div>
-                    <article v-for="(entry, index) in selected.replies" :key="index" class="reply-bubble">
-                        <div>
-                            <strong>{{ entry.channel === 'sms' ? 'SMS' : 'Email' }} → {{ entry.recipient }}</strong
-                            ><small>{{ date(entry.date) }} · {{ entry.delivery?.status === 'queued' ? 'En file d’envoi' : 'Accepté par le transport' }}</small>
-                        </div>
-                        <p>{{ entry.body }}</p>
-                    </article>
+                    <div class="thread">
+                        <article v-for="entry in threadOf(selected)" :key="entry.id" class="bubble" :class="entry.direction === 'out' ? 'bubble--out' : 'bubble--in'">
+                            <div>
+                                <strong>{{ entry.direction === 'out' ? (entry.channel === 'sms' ? 'SMS' : 'Email') + ' → ' + (entry.recipient || selected.sender) : entry.sender || selected.sender }}</strong>
+                                <small>{{ date(entry.occurredAt) }}<template v-if="deliveryLabel(entry)"> · {{ deliveryLabel(entry) }}</template></small>
+                            </div>
+                            <p>{{ entry.body || 'Ce message ne contient pas de version texte.' }}</p>
+                        </article>
+                    </div>
                     <form class="composer" @submit.prevent="send">
                         <h3>Répondre au patient</h3>
                         <label for="reply-channel">Canal de réponse</label
@@ -306,7 +341,7 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
                         <label v-if="channel === 'sms'" for="reply-phone">Téléphone du destinataire</label><InputText v-if="channel === 'sms'" id="reply-phone" v-model="phone" placeholder="+223…" required :disabled="busy" />
                         <label for="reply-body">Votre réponse</label><Textarea id="reply-body" v-model="reply" rows="5" :maxlength="channel === 'sms' ? 160 : 10000" required :disabled="busy" fluid />
                         <small v-if="channel === 'sms'">{{ reply.length }}/160 caractères</small>
-                        <Button type="submit" label="Envoyer la réponse" icon="pi pi-send" :loading="busy" :disabled="!reply.trim() || (channel === 'sms' && !phone)" />
+                        <Button type="submit" label="Envoyer dans la conversation" icon="pi pi-send" :loading="busy" :disabled="!reply.trim() || (channel === 'sms' && !phone)" />
                     </form>
                 </section>
                 <section v-else class="conversation conversation--empty">
@@ -432,7 +467,8 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
     font-weight: 600;
 }
 .mail-date,
-.mail-handled {
+.mail-handled,
+.mail-replied {
     flex-shrink: 0;
     color: var(--text-color-secondary);
     font-size: 0.75rem;
@@ -497,12 +533,6 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
     color: var(--text-color-secondary);
     font-size: 0.8125rem;
 }
-.message-body {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    padding: 1.25rem 0;
-    line-height: 1.65;
-}
 .quick-links {
     display: flex;
     flex-wrap: wrap;
@@ -518,22 +548,35 @@ watch([linkedMessageId, hasLinkedMessage], ([id, available]) => {
 .quick-links a:hover {
     text-decoration: underline;
 }
-.reply-bubble {
-    background: var(--surface-ground);
+.thread {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem 0 0.25rem;
+}
+.bubble {
+    max-width: min(36rem, 85%);
     border: 1px solid var(--surface-border);
     border-radius: var(--page-section-radius);
     padding: 0.875rem;
-    margin: 0.75rem 0;
     overflow-wrap: anywhere;
 }
-.reply-bubble small {
+.bubble--in {
+    align-self: flex-start;
+    background: var(--surface-card);
+}
+.bubble--out {
+    align-self: flex-end;
+    background: color-mix(in srgb, var(--p-primary-color) 10%, var(--surface-card));
+}
+.bubble small {
     display: block;
     color: var(--text-color-secondary);
     margin-top: 0.3rem;
 }
-.reply-bubble p {
+.bubble p {
     white-space: pre-wrap;
-    margin-bottom: 0;
+    margin: 0.625rem 0 0;
 }
 .composer,
 .connection-form {

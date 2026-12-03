@@ -79,18 +79,10 @@ async function copyPublicUrl() {
 
 <template>
     <main id="main-content" class="public-page">
-        <Card class="public-card">
-            <template #content
-                ><div class="public-heading">
-                    <BrandMark /><span class="welcome-icon"
-                        ><i class="pi pi-heart"
-                    /></span>
-                    <h1>Votre expérience compte.</h1>
-                </div>
-                <p class="muted">
-                    Partagez votre expérience en quelques secondes. Aucun compte
-                    requis.
-                </p>
+        <section class="public-panel">
+            <BrandMark />
+            <h1>Avis anonyme</h1>
+            <p class="muted">Aucun compte n’est requis.</p>
 
                 <div class="stars-row mt-3">
                     <button
@@ -187,13 +179,7 @@ async function copyPublicUrl() {
                     label="Visiter le site du cabinet"
                     @click="openShowcase"
                 />
-                <RouterLink
-                    to="/login"
-                    class="hero-link public-notice"
-                    ><i class="pi pi-arrow-left" />Retour à la
-                    connexion</RouterLink
-                ></template
-            >
-        </Card>
+                <RouterLink to="/login">Retour à la connexion</RouterLink>
+        </section>
     </main>
 </template>

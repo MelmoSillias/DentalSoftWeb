@@ -3,6 +3,7 @@
 namespace App\Communication\Application\Service;
 
 use App\Communication\Domain\Entity\ShowcaseMessage;
+use App\Communication\Domain\Entity\ShowcaseMessageEntry;
 use App\Settings\Domain\Entity\AppSetting;
 use App\Settings\Application\Service\InternetFeaturesGate;
 use Doctrine\ORM\EntityManagerInterface;
@@ -109,6 +110,89 @@ final class ShowcaseMailbox
         return mb_stripos($subject, self::SUBJECT) !== false;
     }
 
+    public static function isReplySubject(string $subject): bool
+    {
+        return preg_match('/^\s*re\s*:/i', $subject) === 1;
+    }
+
+    public static function normalizeMessageId(string $value): ?string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return null;
+        }
+        if (!str_starts_with($value, '<')) {
+            $value = '<'.$value;
+        }
+        if (!str_ends_with($value, '>')) {
+            $value .= '>';
+        }
+
+        return preg_match('/^<[^<>\s]{1,252}>$/', $value) === 1 ? $value : null;
+    }
+
+    public static function generateMessageId(string $from): string
+    {
+        $domain = 'dentalsoft.local';
+        $host = strrchr($from, '@');
+        if (is_string($host) && preg_match('/^[A-Za-z0-9.-]{1,200}$/', substr($host, 1)) === 1) {
+            $domain = substr($host, 1);
+        }
+
+        return '<'.bin2hex(random_bytes(16)).'@'.$domain.'>';
+    }
+
+    /**
+     * @param list<string|null> $ids
+     */
+    public static function referencesHeader(array $ids): ?string
+    {
+        $clean = [];
+        foreach ($ids as $id) {
+            $normalized = self::normalizeMessageId((string) $id);
+            if ($normalized !== null && !in_array($normalized, $clean, true)) {
+                $clean[] = $normalized;
+            }
+        }
+        while ($clean !== [] && strlen(implode(' ', $clean)) > 900) {
+            array_shift($clean);
+        }
+
+        return $clean === [] ? null : implode(' ', $clean);
+    }
+
+    /**
+     * @param list<array{id: int, sender: string, subject: string, status: string, rfcMessageIds: list<string>}> $candidates
+     */
+    public static function matchConversation(string $subject, string $sender, ?string $inReplyTo, array $candidates): ?int
+    {
+        if ($inReplyTo !== null && $inReplyTo !== '') {
+            foreach ($candidates as $candidate) {
+                if (in_array($inReplyTo, $candidate['rfcMessageIds'], true)) {
+                    return $candidate['id'];
+                }
+            }
+        }
+        if (!self::isReplySubject($subject)) {
+            return null;
+        }
+        $matches = [];
+        foreach ($candidates as $candidate) {
+            if (!in_array($candidate['status'], ['new', 'read'], true)) {
+                continue;
+            }
+            if (mb_strtolower($candidate['sender']) !== mb_strtolower($sender)) {
+                continue;
+            }
+            if ($candidate['subject'] !== '' && mb_stripos($subject, $candidate['subject']) !== false) {
+                $matches[$candidate['id']] = true;
+            }
+        }
+        $ids = array_keys($matches);
+
+        return count($ids) === 1 ? $ids[0] : null;
+    }
+
     private function textBody(MailboxImapConnection $connection, int $uid, ListData $part, string $wanted, string $number = '', int $depth = 0): string
     {
         if ($depth > 12) { return ''; }
@@ -187,6 +271,7 @@ final class ShowcaseMailbox
             $lastUid = (int) ($checkpoint->getValue()['uid'] ?? 0);
             $cursor = $lastUid;
             $uids = $this->readMailbox(fn () => $connection->searchAfter($lastUid, self::SUBJECT));
+            [$byId, $candidates, $knownExternal] = $this->conversationIndex();
             $processed = 0;
             $deadline = microtime(true) + 45;
             foreach ($uids as $uid) {
@@ -195,19 +280,47 @@ final class ShowcaseMailbox
                 $cursor = $uid;
                 ++$processed;
                 $key = hash('sha256', $config['host'].'|'.$config['username'].'|'.$validity.'|'.$uid);
-                if ($this->em->getRepository(ShowcaseMessage::class)->findOneBy(['externalId' => $key])) { continue; }
+                if (isset($knownExternal[$key])) { continue; }
                 $metadata = $this->readMailbox(fn () => $connection->messageMetadata($uid));
                 if ($metadata === null || !self::isAppointmentSubject($metadata['subject']) || !self::validEmail($metadata['sender'])) { continue; }
+                $metadata['subject'] = mb_substr($this->utf8($metadata['subject'], 'UTF-8'), 0, 500, 'UTF-8');
+                $rfcId = self::normalizeMessageId($metadata['messageId']);
+                $inReplyTo = self::normalizeMessageId($metadata['inReplyTo']);
+                if ($rfcId !== null && self::matchConversation('', '', $rfcId, $candidates) !== null) { continue; }
+                $body = $this->readMailbox(fn () => $this->textBody($connection, $uid, $metadata['structure'], 'PLAIN')
+                    ?: $this->textBody($connection, $uid, $metadata['structure'], 'HTML'));
+                $targetId = self::matchConversation($metadata['subject'], $metadata['sender'], $inReplyTo, $candidates);
+                if ($targetId !== null && isset($byId[$targetId])) {
+                    $message = $byId[$targetId];
+                    $entry = $this->inboundEntry($metadata, $body, $key, $rfcId, $inReplyTo);
+                    $message->addEntry($entry);
+                    if ($message->status === 'read' || $message->status === 'handled') { $message->status = 'new'; }
+                    $this->em->persist($entry);
+                    $this->em->flush();
+                    $this->remember($candidates, $knownExternal, $message, $key, $rfcId);
+                    $this->notifications->notifyRoles(VitrineVoter::ROLES, 'Nouvelle réponse sur une demande de rendez-vous.', '/vitrine/messagerie?message='.$message->id);
+                    ++$count;
+                    continue;
+                }
                 $message = new ShowcaseMessage();
                 $message->externalId = $key;
                 $message->sender = $metadata['sender'];
-                $message->subject = mb_substr($this->utf8($metadata['subject'], 'UTF-8'), 0, 500, 'UTF-8');
-                $structure = $metadata['structure'];
-                $message->body = $this->readMailbox(fn () => $this->textBody($connection, $uid, $structure, 'PLAIN')
-                    ?: $this->textBody($connection, $uid, $structure, 'HTML'));
+                $message->subject = $metadata['subject'];
+                $message->body = $body;
                 $message->receivedAt = $metadata['receivedAt'];
+                $message->rfcMessageId = $rfcId;
+                $message->addEntry($this->inboundEntry($metadata, $body, null, null, $inReplyTo));
                 $this->em->persist($message);
                 $this->em->flush();
+                $byId[(int) $message->id] = $message;
+                $knownExternal[$key] = true;
+                $candidates[] = [
+                    'id' => (int) $message->id,
+                    'sender' => $message->sender,
+                    'subject' => $message->subject,
+                    'status' => $message->status,
+                    'rfcMessageIds' => $rfcId === null ? [] : [$rfcId],
+                ];
                 $this->notifications->notifyRoles(VitrineVoter::ROLES, 'Nouvelle demande de rendez-vous reçue.', '/vitrine/messagerie?message='.$message->id);
                 ++$count;
             }
@@ -220,7 +333,8 @@ final class ShowcaseMailbox
         return $count;
     }
 
-    public function sendEmail(ShowcaseMessage $message, string $body): void
+    /** @return array{rfcMessageId: string, inReplyTo: ?string, from: string} */
+    public function sendEmail(ShowcaseMessage $message, string $body): array
     {
         if (!$this->internet->isEnabled()) { throw new \RuntimeException($this->internet->disabledMessage()); }
         $config = $this->config(true);
@@ -228,7 +342,94 @@ final class ShowcaseMailbox
         if (!self::validEmail($from) || !self::validEmail($message->sender)) { throw new \RuntimeException('Envoi email impossible : l’adresse du cabinet ou celle du patient est invalide.'); }
         if (!$this->isConfigured($config)) { throw new \RuntimeException('Envoi email impossible : l’email de contact n’est pas connecté. Un administrateur doit l’enregistrer dans Messagerie.'); }
         $password = $this->crypto->decrypt($config['password'], $this->credentialContext($config));
+        $ids = [];
+        $rootId = self::normalizeMessageId($message->rfcMessageId ?? '');
+        if ($rootId !== null) { $ids[] = $rootId; }
+        foreach ($message->orderedEntries() as $entry) {
+            if ($entry->channel !== 'email') { continue; }
+            $id = self::normalizeMessageId($entry->rfcMessageId ?? '');
+            if ($id !== null) { $ids[] = $id; }
+        }
+        $messageId = self::generateMessageId($from);
+        $inReplyTo = $ids === [] ? null : $ids[array_key_last($ids)];
         $subject = mb_encode_mimeheader('Re: '.preg_replace('/[\x00-\x1f\x7f]/', '', $message->subject), 'UTF-8');
-        $this->smtp->send($config['host'], $config['username'], $password, $from, $message->sender, $subject, $body);
+        $this->smtp->send($config['host'], $config['username'], $password, $from, $message->sender, $subject, $body, $messageId, $inReplyTo, self::referencesHeader($ids));
+
+        return ['rfcMessageId' => $messageId, 'inReplyTo' => $inReplyTo, 'from' => $from];
+    }
+
+    /**
+     * @param array{subject: string, sender: string, receivedAt: \DateTimeImmutable} $metadata
+     */
+    private function inboundEntry(array $metadata, string $body, ?string $externalId, ?string $rfcId, ?string $inReplyTo): ShowcaseMessageEntry
+    {
+        $entry = new ShowcaseMessageEntry();
+        $entry->direction = 'in';
+        $entry->channel = 'email';
+        $entry->body = $body;
+        $entry->occurredAt = $metadata['receivedAt'];
+        $entry->sender = $metadata['sender'];
+        $entry->recipient = '';
+        $entry->externalId = $externalId;
+        $entry->rfcMessageId = $rfcId;
+        $entry->inReplyTo = $inReplyTo;
+
+        return $entry;
+    }
+
+    /**
+     * @return array{0: array<int, ShowcaseMessage>, 1: list<array{id: int, sender: string, subject: string, status: string, rfcMessageIds: list<string>}>, 2: array<string, true>}
+     */
+    private function conversationIndex(): array
+    {
+        /** @var list<ShowcaseMessage> $messages */
+        $messages = $this->em->createQueryBuilder()
+            ->select('m', 'e')
+            ->from(ShowcaseMessage::class, 'm')
+            ->leftJoin('m.entries', 'e')
+            ->getQuery()
+            ->getResult();
+        $byId = [];
+        $candidates = [];
+        $knownExternal = [];
+        foreach ($messages as $message) {
+            $byId[(int) $message->id] = $message;
+            $knownExternal[$message->externalId] = true;
+            $rfcIds = [];
+            $rootId = self::normalizeMessageId($message->rfcMessageId ?? '');
+            if ($rootId !== null) { $rfcIds[] = $rootId; }
+            foreach ($message->orderedEntries() as $entry) {
+                if ($entry->externalId !== null) { $knownExternal[$entry->externalId] = true; }
+                $id = self::normalizeMessageId($entry->rfcMessageId ?? '');
+                if ($id !== null) { $rfcIds[] = $id; }
+            }
+            $candidates[] = [
+                'id' => (int) $message->id,
+                'sender' => $message->sender,
+                'subject' => $message->subject,
+                'status' => $message->status,
+                'rfcMessageIds' => array_values(array_unique($rfcIds)),
+            ];
+        }
+
+        return [$byId, $candidates, $knownExternal];
+    }
+
+    /**
+     * @param list<array{id: int, sender: string, subject: string, status: string, rfcMessageIds: list<string>}> $candidates
+     * @param array<string, true> $knownExternal
+     */
+    private function remember(array &$candidates, array &$knownExternal, ShowcaseMessage $message, string $externalId, ?string $rfcId): void
+    {
+        $knownExternal[$externalId] = true;
+        foreach ($candidates as $index => $candidate) {
+            if ($candidate['id'] !== $message->id) { continue; }
+            $candidate['status'] = $message->status;
+            if ($rfcId !== null && !in_array($rfcId, $candidate['rfcMessageIds'], true)) {
+                $candidate['rfcMessageIds'][] = $rfcId;
+            }
+            $candidates[$index] = $candidate;
+            return;
+        }
     }
 }

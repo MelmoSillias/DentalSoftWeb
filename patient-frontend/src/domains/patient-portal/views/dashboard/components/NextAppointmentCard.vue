@@ -16,46 +16,22 @@ defineProps({
 </script>
 
 <template>
-    <Card class="appt-card">
-        <template #content>
-            <template v-if="loading">
-                <div class="row" v-for="n in 4" :key="`rdv-skeleton-${n}`">
-                    <Skeleton width="4.5rem" height="0.9rem" />
-                    <Skeleton width="7rem" height="0.9rem" />
-                </div>
-            </template>
-
-            <div v-else-if="empty" class="empty-state">
-                <i class="pi pi-calendar empty-icon" />
-                <p class="muted">Aucun rendez-vous à venir.</p>
-            </div>
-
-            <div v-else class="appt-details">
-                <div class="appt-highlight">
-                    <i class="pi pi-clock appt-clock-icon" />
-                    <div>
-                        <p class="m-0 font-bold text-lg">
-                            {{ appointment.date }}
-                        </p>
-                        <p class="m-0 muted text-sm">
-                            à {{ appointment.time }}
-                        </p>
-                    </div>
-                </div>
-                <div class="appt-rows">
-                    <div class="row">
-                        <span class="row-label"
-                            ><i class="pi pi-user" /> Médecin</span
-                        ><strong>{{ appointment.doctor }}</strong>
-                    </div>
-                    <div class="row">
-                        <span class="row-label"
-                            ><i class="pi pi-info-circle" /> Statut</span
-                        >
-                        <Tag :value="appointment.status" severity="info" />
-                    </div>
-                </div>
-            </div>
+    <div class="panel-block">
+        <template v-if="loading">
+            <Skeleton width="55%" height="1.1rem" />
+            <Skeleton width="40%" height="0.85rem" />
+            <Skeleton width="70%" height="0.85rem" />
         </template>
-    </Card>
+
+        <div v-else-if="empty" class="panel-empty">
+            <p>Aucun rendez-vous à venir.</p>
+            <RouterLink to="/rendez-vous">Voir les rendez-vous</RouterLink>
+        </div>
+
+        <template v-else>
+            <p class="panel-kicker">{{ appointment.date }} · {{ appointment.time }}</p>
+            <p class="panel-value">{{ appointment.doctor }}</p>
+            <Tag :value="appointment.status" severity="info" />
+        </template>
+    </div>
 </template>

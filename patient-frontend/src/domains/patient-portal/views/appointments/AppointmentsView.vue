@@ -43,6 +43,7 @@ function reloadPage() {
 const search = ref('');
 const filter = ref('all');
 const loadError = ref('');
+const expandedId = ref(null);
 const filters = [
     { label: 'Tous', value: 'all' },
     { label: 'À venir', value: 'upcoming' },
@@ -79,14 +80,9 @@ const visibleItems = computed(() =>
 
 <template>
     <section class="space-y-4">
-        <div class="page-hero">
-            <div>
-                <h2 class="hero-title">Rendez-vous</h2>
-                <p class="muted m-0 text-sm">
-                    Suivez vos prochains rendez-vous et leur statut.
-                </p>
-            </div>
-        </div>
+        <header class="page-head">
+            <h1 class="page-title">Rendez-vous</h1>
+        </header>
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -102,9 +98,10 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="grid gap-3">
-            <Skeleton height="5.5rem" border-radius="16px" />
-            <Skeleton height="5.5rem" border-radius="16px" />
+        <div v-if="loading" class="record-list" aria-hidden="true">
+            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
         </div>
 
         <div
@@ -132,36 +129,41 @@ const visibleItems = computed(() =>
                 "
             />
         </div>
-        <div v-else-if="!loadError" class="grid gap-3">
-            <div
+        <div v-else-if="!loadError" class="record-list" role="table">
+            <div class="record-head cols-3" role="row">
+                <span>Date</span>
+                <span>Praticien</span>
+                <span>Statut</span>
+            </div>
+            <article
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="rdv-card"
+                class="record cols-3"
+                :class="{ 'is-open': expandedId === item.id }"
+                role="row"
             >
-                <div class="rdv-accent" />
-                <div class="rdv-body">
-                    <div class="rdv-top">
-                        <div>
-                            <p class="m-0 font-semibold">
-                                {{ formatDate(item.dateRdv) }}
-                            </p>
-                            <p class="m-0 text-sm muted mt-1">
-                                {{ item?.medecin?.nom || '--' }}
-                            </p>
-                        </div>
-                        <Tag
-                            :value="item.statut || 'Planifié'"
-                            severity="info"
-                        />
-                    </div>
-                    <p
-                        v-if="item.description"
-                        class="m-0 text-sm muted rdv-desc"
-                    >
-                        {{ item.description }}
-                    </p>
+                <div class="cell-lead">
+                    <span class="cell-title">{{ formatDate(item.dateRdv) }}</span>
+                    <span class="cell-sub mobile-only">{{ item?.medecin?.nom || '--' }}</span>
                 </div>
-            </div>
+                <span class="cell-text cell-extra">{{ item?.medecin?.nom || '--' }}</span>
+                <span class="cell-status">
+                    <Tag :value="item.statut || 'Planifié'" severity="info" />
+                    <button
+                        v-if="item.description"
+                        type="button"
+                        class="action-mobile"
+                        :aria-expanded="expandedId === item.id"
+                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Voir le détail'"
+                        @click="expandedId = expandedId === item.id ? null : item.id"
+                    >
+                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
+                    </button>
+                </span>
+                <p v-if="item.description" class="cell-span cell-note row-more">
+                    {{ item.description }}
+                </p>
+            </article>
         </div>
     </section>
 

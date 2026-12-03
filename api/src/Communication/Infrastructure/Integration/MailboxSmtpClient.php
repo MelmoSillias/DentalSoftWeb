@@ -16,6 +16,9 @@ final class MailboxSmtpClient
         string $to,
         string $subject,
         string $body,
+        ?string $messageId = null,
+        ?string $inReplyTo = null,
+        ?string $references = null,
     ): void {
         if (preg_match('/[\x00-\x1f\x7f]/', $username.$password)) {
             throw new MailboxSmtpException('Envoi email impossible : l’identifiant ou le mot de passe de la boîte contient des caractères interdits. Reconnectez l’email de contact.', true);
@@ -39,7 +42,7 @@ final class MailboxSmtpClient
                 continue;
             }
             try {
-                $this->deliver($link, $implicitTls, $username, $password, $from, $to, $subject, $body);
+                $this->deliver($link, $implicitTls, $username, $password, $from, $to, $subject, $body, $messageId, $inReplyTo, $references);
                 return;
             } catch (MailboxSmtpException $error) {
                 if ($error->definite) {
@@ -66,6 +69,9 @@ final class MailboxSmtpClient
         string $to,
         string $subject,
         string $body,
+        ?string $messageId = null,
+        ?string $inReplyTo = null,
+        ?string $references = null,
     ): void {
         $this->expect($link, 220, 'Le serveur SMTP n’a pas envoyé de message d’accueil.');
         $hello = $this->command($link, 'EHLO dentalsoft');
@@ -93,7 +99,7 @@ final class MailboxSmtpClient
             $this->command($link, 'MAIL FROM:<'.$from.'>', 250, 'Envoi email refusé : le serveur SMTP n’accepte pas l’expéditeur '.$from.'. Autorisez cette adresse sur le compte mail connecté.', true);
             $this->command($link, 'RCPT TO:<'.$to.'>', 250, 'Envoi email refusé : le serveur SMTP n’accepte pas le destinataire '.$to.'. Vérifiez l’adresse email du patient.', true);
             $this->command($link, 'DATA', 354, 'Envoi email refusé : le serveur SMTP n’accepte pas le contenu du message.', true);
-            $link->write($this->messageData($from, $to, $subject, $body));
+            $link->write($this->messageData($from, $to, $subject, $body, $messageId, $inReplyTo, $references));
             $this->expect($link, 250, 'Envoi email refusé : le serveur SMTP a rejeté le message après réception du contenu.', true);
         } catch (MailboxSmtpException $error) {
             if ($error->definite) {
@@ -167,22 +173,40 @@ final class MailboxSmtpClient
         return [$code, implode(' ', $text)];
     }
 
-    private function messageData(string $from, string $to, string $subject, string $body): string
+    private function messageData(string $from, string $to, string $subject, string $body, ?string $messageId = null, ?string $inReplyTo = null, ?string $references = null): string
     {
         $subject = str_replace(["\r", "\n"], '', $subject);
         $text = str_replace(["\r\n", "\r"], "\n", $body);
         $encoded = quoted_printable_encode($text);
         $encoded = preg_replace('/^\./m', '..', $encoded) ?? $encoded;
+        $threading = '';
+        foreach (['Message-ID' => $messageId, 'In-Reply-To' => $inReplyTo, 'References' => $references] as $name => $value) {
+            $clean = self::headerValue($value);
+            if ($clean !== null) {
+                $threading .= $name.': '.$clean."\r\n";
+            }
+        }
 
         return 'From: '.$from."\r\n"
             .'To: '.$to."\r\n"
             .'Subject: '.$subject."\r\n"
+            .$threading
             ."MIME-Version: 1.0\r\n"
             ."Content-Type: text/plain; charset=UTF-8\r\n"
             ."Content-Transfer-Encoding: quoted-printable\r\n"
             ."\r\n"
             .$encoded
             ."\r\n.\r\n";
+    }
+
+    private static function headerValue(?string $value): ?string
+    {
+        if ($value === null) {
+            return null;
+        }
+        $value = trim(preg_replace('/[\x00-\x1f\x7f]/', '', $value) ?? '');
+
+        return $value === '' ? null : $value;
     }
 
     /** @param array{0: int, 1: string} $response */

@@ -16,34 +16,20 @@ defineProps({
 </script>
 
 <template>
-    <Card class="consult-card">
-        <template #content>
-            <template v-if="loading">
-                <Skeleton width="75%" height="1rem" class="mb-2" />
-                <Skeleton width="100%" height="0.9rem" class="mb-2" />
-                <Skeleton width="92%" height="0.9rem" />
-            </template>
-
-            <div v-else-if="empty" class="empty-state">
-                <i class="pi pi-file-edit empty-icon" />
-                <p class="muted">
-                    Aucune consultation enregistrée pour l'instant.
-                </p>
-            </div>
-
-            <div v-else class="consult-body">
-                <div class="consult-meta">
-                    <div class="meta-chip">
-                        <i class="pi pi-calendar-clock" />
-                        <span>{{ consultation.date }}</span>
-                    </div>
-                    <div class="meta-chip">
-                        <i class="pi pi-user" />
-                        <span>{{ consultation.doctor }}</span>
-                    </div>
-                </div>
-                <p class="consult-summary muted">{{ consultation.summary }}</p>
-            </div>
+    <div class="panel-block">
+        <template v-if="loading">
+            <Skeleton width="40%" height="0.85rem" />
+            <Skeleton width="65%" height="1.1rem" />
+            <Skeleton width="100%" height="0.85rem" />
         </template>
-    </Card>
+
+        <div v-else-if="empty" class="panel-empty">
+            <p>Aucune consultation enregistrée pour l'instant.</p>
+        </div>
+
+        <template v-else>
+            <p class="panel-kicker">{{ consultation.date }} · {{ consultation.doctor }}</p>
+            <p class="panel-value cell-note">{{ consultation.summary }}</p>
+        </template>
+    </div>
 </template>

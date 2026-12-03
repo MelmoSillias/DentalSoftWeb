@@ -39,18 +39,10 @@ const displayEmail = computed(
         <Message v-if="loadError" severity="warn" :closable="false">{{
             loadError
         }}</Message>
-        <div class="profile-header">
-            <div class="avatar-wrap">
-                <Avatar
-                    icon="pi pi-user"
-                    shape="circle"
-                    size="xlarge"
-                    class="profile-avatar"
-                />
-            </div>
-            <div class="profile-info">
-                <h2 class="profile-name">{{ displayName }}</h2>
-                <p class="muted profile-email">{{ displayEmail }}</p>
+        <header class="profile-identity">
+            <div>
+                <h1 class="profile-name">{{ displayName }}</h1>
+                <p class="profile-email">{{ displayEmail }}</p>
             </div>
             <div class="cabinet-chip">
                 <img
@@ -63,7 +55,7 @@ const displayEmail = computed(
                     cabinetConfig.displayName
                 }}</span>
             </div>
-        </div>
+        </header>
 
         <div v-if="loading" class="profile-section">
             <Skeleton height="1rem" class="mb-2" />

@@ -1,12 +1,10 @@
 <script setup>
 import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/domains/auth/index.js';
 import { fetchPatientPayments } from '@/domains/patient-portal/index.js';
 
 const authStore = useAuthStore();
-const router = useRouter();
 const loading = ref(true);
 const payments = ref([]);
 
@@ -49,6 +47,7 @@ function reloadPage() {
 const search = ref('');
 const filter = ref('all');
 const loadError = ref('');
+const expandedId = ref(null);
 const filters = [
     { label: 'Tous', value: 'all' },
     { label: 'Validés', value: 'validated' },
@@ -79,34 +78,15 @@ const visibleItems = computed(() =>
 
 <template>
     <section class="space-y-4">
-        <div class="page-hero">
-            <div>
-                <h1 class="hero-title">Mes paiements</h1>
-                <p class="muted m-0 text-sm">
-                    Retrouvez vos règlements et suivez leur validation.
-                </p>
+        <header class="page-head">
+            <h1 class="page-title">Paiements</h1>
+            <div class="page-summary">
+                <small>Total réglé</small>
+                <Skeleton v-if="loading" width="8rem" height="1.25rem" />
+                <span v-else class="num">{{ Math.round(totalPaid).toLocaleString('fr-FR') }} FCFA</span>
+                <RouterLink to="/documents">Documents</RouterLink>
             </div>
-        </div>
-        <div class="total-banner">
-            <div class="total-icon-wrap">
-                <i class="pi pi-wallet total-icon" />
-            </div>
-            <div>
-                <p class="total-label">Montant total réglé</p>
-                <Skeleton v-if="loading" width="10rem" height="2rem" />
-                <p v-else class="total-value">
-                    {{ Math.round(totalPaid).toLocaleString('fr-FR') }} FCFA
-                </p>
-            </div>
-            <Button
-                text
-                icon="pi pi-folder-open"
-                label="Mes documents"
-                size="small"
-                class="ml-auto"
-                @click="router.push('/documents')"
-            />
-        </div>
+        </header>
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -122,9 +102,9 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="grid gap-3">
-            <Skeleton height="5.5rem" border-radius="16px" />
-            <Skeleton height="5.5rem" border-radius="16px" />
+        <div v-if="loading" class="record-list" aria-hidden="true">
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
+            <Skeleton width="100%" height="3.25rem" border-radius="0" />
         </div>
 
         <div
@@ -150,48 +130,44 @@ const visibleItems = computed(() =>
                 "
             />
         </div>
-        <div v-else-if="!loadError" class="grid gap-3">
-            <div
+        <div v-else-if="!loadError" class="record-list" role="table">
+            <div class="record-head cols-pay" role="row">
+                <span>Montant</span>
+                <span>Date</span>
+                <span>Mode</span>
+                <span>Statut</span>
+            </div>
+            <article
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="payment-card"
+                class="record cols-pay"
+                :class="{ 'is-open': expandedId === item.id }"
+                role="row"
             >
-                <div class="payment-accent" />
-                <div class="payment-body">
-                    <div class="payment-top">
-                        <div>
-                            <p class="m-0 font-bold payment-amount">
-                                {{
-                                    Number(
-                                        item?.montant || 0,
-                                    ).toLocaleString('fr-FR')
-                                }}
-                                FCFA
-                            </p>
-                            <p class="m-0 text-sm muted mt-1">
-                                {{ formatDate(item.date) }}
-                            </p>
-                        </div>
-                        <Tag
-                            :value="item.validationStatus || 'En attente'"
-                            :severity="item.validated ? 'success' : 'warn'"
-                        />
-                    </div>
-                    <div class="payment-meta">
-                        <span class="meta-pill"
-                            ><i class="pi pi-credit-card" />
-                            {{
-                                item.modePaiement || 'Mode non renseigné'
-                            }}</span
-                        >
-                        <span
-                            v-if="item.description"
-                            class="muted text-xs"
-                            >{{ item.description }}</span
-                        >
-                    </div>
+                <div class="cell-lead">
+                    <span class="cell-title num">{{ Number(item?.montant || 0).toLocaleString('fr-FR') }} FCFA</span>
+                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }}</span>
                 </div>
-            </div>
+                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
+                <span class="cell-text cell-extra">{{ item.modePaiement || 'Mode non renseigné' }}</span>
+                <span class="cell-status">
+                    <Tag
+                        :value="item.validationStatus || 'En attente'"
+                        :severity="item.validated ? 'success' : 'warn'"
+                    />
+                    <button
+                        v-if="item.description"
+                        type="button"
+                        class="action-mobile"
+                        :aria-expanded="expandedId === item.id"
+                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Voir le détail'"
+                        @click="expandedId = expandedId === item.id ? null : item.id"
+                    >
+                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
+                    </button>
+                </span>
+                <p v-if="item.description" class="cell-span cell-note row-more">{{ item.description }}</p>
+            </article>
         </div>
     </section>
 

@@ -1,7 +1,6 @@
 <script setup>
 import { onBeforeUnmount, onMounted } from 'vue';
 import { useToast } from 'primevue/usetoast';
-import AmbientBackground from '@/shared/ui/AmbientBackground.vue';
 import AppLayout from '@/app/layout/AppLayout.vue';
 import { useTheme } from '@/shared/composables/useTheme.js';
 import OfflineConnectionBanner from '@/shared/ui/OfflineConnectionBanner.vue';
@@ -42,7 +41,6 @@ onBeforeUnmount(() => {
     <PwaUpdateBanner />
     <template v-if="!mandatory">
     <a class="skip-link" href="#main-content">Aller au contenu</a>
-    <AmbientBackground />
     <OfflineConnectionBanner />
     <Toast position="top-right" />
     <RouterView v-slot="{ Component, route }">
