@@ -2440,6 +2440,39 @@ body { line-height: 1.45; background: var(--pp-bg); }
     border-radius: var(--pp-radius);
     padding: 24px;
 }
+.sidebar-nav a,
+.sidebar-bottom > a,
+.sidebar-bottom > button {
+    grid-template-columns: minmax(20px, 20px) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 12px;
+}
+.sidebar-bottom > .sidebar-theme {
+    grid-template-columns: minmax(20px, 20px) minmax(0, 1fr) auto;
+}
+.sidebar-nav a > i,
+.sidebar-bottom > a > i,
+.sidebar-bottom > button > i,
+.secure-note > i {
+    width: 20px;
+    min-width: 0;
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    font-size: 1rem;
+    line-height: 1;
+}
+.secure-note {
+    display: grid;
+    grid-template-columns: minmax(20px, 20px) minmax(0, 1fr);
+    align-items: center;
+    justify-content: start;
+    column-gap: 12px;
+    padding: 4px 14px 0;
+    margin-top: 8px;
+    text-align: left;
+    color: var(--pp-muted);
+}
 .public-panel h1 { margin: 0; font-size: 1.35rem; letter-spacing: -0.02em; }
 .public-panel a { min-height: 44px; display: inline-flex; align-items: center; color: var(--pp-action); font-weight: 600; }
 .empty-card { min-height: 0; border-radius: var(--pp-radius); gap: 12px; padding: 28px 20px; }
