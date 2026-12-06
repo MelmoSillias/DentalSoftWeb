@@ -221,7 +221,8 @@ const visibleItems = computed(() =>
 <template>
     <section class="page-stack">
         <p v-if="!loading && closedWithoutFeedback.length > 0" class="pending-note">
-            {{ closedWithoutFeedback.length }} avis en attente
+            <i class="pi pi-star-fill" aria-hidden="true" />
+            <span>{{ closedWithoutFeedback.length }} avis en attente</span>
         </p>
 
         <CollectionToolbar
@@ -277,12 +278,20 @@ const visibleItems = computed(() =>
                         <p class="item-title">{{ item.type || 'Consultation' }}</p>
                         <p class="item-meta">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || 'Praticien à confirmer' }}</p>
                         <p v-if="needsReview(item)" class="review-cue">Avis à donner</p>
+                        <StatusBadge
+                            :label="statusLabel(item.statut)"
+                            :tone="Number(item.statut || 0) === 1 ? 'success' : 'info'"
+                        />
                     </div>
-                    <StatusBadge
-                        class="item-badge"
-                        :label="statusLabel(item.statut)"
-                        :tone="Number(item.statut || 0) === 1 ? 'success' : 'info'"
-                    />
+                    <button
+                        type="button"
+                        class="chevron-btn"
+                        :aria-expanded="expandedId === item.id"
+                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Voir le détail'"
+                        @click.stop="toggleDetail(item.id)"
+                    >
+                        <i :class="expandedId === item.id ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true" />
+                    </button>
                 </div>
 
                 <div v-if="expandedId === item.id" class="item-more-panel">
@@ -360,14 +369,6 @@ const visibleItems = computed(() =>
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    class="item-toggle"
-                    :aria-expanded="expandedId === item.id"
-                    @click="toggleDetail(item.id)"
-                >
-                    {{ expandedId === item.id ? 'Masquer' : 'Détail' }}
-                </button>
             </article>
         </div>
     </section>

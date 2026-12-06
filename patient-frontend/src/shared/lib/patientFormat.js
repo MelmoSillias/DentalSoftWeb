@@ -30,6 +30,16 @@ export function formatWhen(value, { withTime = true } = {}) {
     return `${dayLabel} · ${clock}`;
 }
 
+export function initials(name) {
+    const parts = String(name || '')
+        .trim()
+        .split(/\s+/)
+        .filter(Boolean);
+    if (!parts.length) return 'P';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
 export function formatMoney(value) {
     const amount = Number(value);
     const safe = Number.isFinite(amount) ? amount : 0;

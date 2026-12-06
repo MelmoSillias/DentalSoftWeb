@@ -2,8 +2,10 @@
 import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/domains/auth/index.js';
+import { initials } from '@/shared/lib/patientFormat.js';
 import BrandMark from '@/shared/ui/BrandMark.vue';
 import PatientWelcome from '@/shared/ui/PatientWelcome.vue';
+import SpotArt from '@/shared/ui/SpotArt.vue';
 
 defineProps({ dark: Boolean });
 defineEmits(['toggle-theme']);
@@ -11,9 +13,15 @@ defineEmits(['toggle-theme']);
 const route = useRoute();
 const auth = useAuthStore();
 
+const variant = computed(() => {
+    if (route.name === 'dashboard') return 'home';
+    if (route.name === 'profile') return 'profile';
+    return 'page';
+});
+
 const firstName = computed(() => {
     const name = String(auth.user?.name || '').trim();
-    return name ? name.split(' ')[0] : '';
+    return name ? name.split(/\s+/)[0] : '';
 });
 
 const title = computed(() => {
@@ -42,15 +50,17 @@ const subtitle = computed(() => {
     }[route.name] || '';
 });
 
-const initials = computed(() => (auth.user?.name || 'P').slice(0, 2).toUpperCase());
+const monogram = computed(() => initials(auth.user?.name));
 </script>
 
 <template>
-    <header class="shell-header">
+    <header class="shell-header" :class="`is-${variant}`">
         <RouterLink to="/dashboard" class="shell-brand" aria-label="Accueil">
             <BrandMark light compact />
         </RouterLink>
-        <PatientWelcome :title="title" :subtitle="subtitle" :dated="dated" />
+        <PatientWelcome :title="title" :subtitle="subtitle" :dated="dated">
+            <SpotArt v-if="variant === 'home'" name="care" inverse class="welcome-art" />
+        </PatientWelcome>
         <div class="shell-tools">
             <button
                 class="icon-button"
@@ -60,7 +70,7 @@ const initials = computed(() => (auth.user?.name || 'P').slice(0, 2).toUpperCase
             >
                 <i :class="dark ? 'pi pi-sun' : 'pi pi-moon'" aria-hidden="true" />
             </button>
-            <RouterLink to="/profil" class="avatar-trigger" aria-label="Mon profil">{{ initials }}</RouterLink>
+            <RouterLink to="/profil" class="avatar-trigger" aria-label="Mon profil">{{ monogram }}</RouterLink>
         </div>
     </header>
 </template>

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import BrandMark from '@/shared/ui/BrandMark.vue';
+import IntroBand from '@/shared/ui/IntroBand.vue';
 import LoginForm from '@/domains/auth/views/components/LoginForm.vue';
 import { usePortalSettingsStore } from '@/domains/patient-portal/index.js';
 import cabinetConfig from '@/cabinetConfig.js';
@@ -27,10 +27,7 @@ function openShowcase() {
 
 <template>
     <main id="main-content" class="login-page">
-        <div class="login-band">
-            <BrandMark light />
-            <p class="login-secure"><i class="pi pi-lock" aria-hidden="true" />Connexion sécurisée</p>
-        </div>
+        <IntroBand kicker="Connexion sécurisée" icon="pi pi-lock" />
         <section class="login-panel" aria-labelledby="login-panel-title">
             <div class="panel-welcome">
                 <h1 id="login-panel-title">Connexion</h1>

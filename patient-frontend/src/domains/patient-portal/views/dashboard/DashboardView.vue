@@ -136,7 +136,7 @@ onMounted(async () => {
 </script>
 
 <template>
-    <section class="page-stack">
+    <section class="page-stack is-home">
         <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
         <LoadingSkeleton v-if="isLoading" :rows="3" />
         <template v-else>
@@ -177,6 +177,7 @@ onMounted(async () => {
                 </div>
 
                 <div v-if="amountDue > 0 || pendingReviews > 0" class="home-alerts">
+                    <p class="section-label">À votre attention</p>
                     <NotificationItem
                         v-if="amountDue > 0"
                         kicker="Reste à payer"
@@ -211,14 +212,26 @@ onMounted(async () => {
                         <span class="notice-action">Historique</span>
                     </RouterLink>
                 </article>
-            </div>
 
-            <nav class="quick-row" aria-label="Accès rapides">
-                <RouterLink to="/rendez-vous"><i class="pi pi-calendar" aria-hidden="true" /><span>Rendez-vous</span></RouterLink>
-                <RouterLink to="/consultations"><i class="pi pi-file-edit" aria-hidden="true" /><span>Consultations</span></RouterLink>
-                <RouterLink to="/paiements"><i class="pi pi-wallet" aria-hidden="true" /><span>Paiements</span></RouterLink>
-                <RouterLink to="/documents"><i class="pi pi-folder-open" aria-hidden="true" /><span>Documents</span></RouterLink>
-            </nav>
+                <nav class="quick-row" aria-label="Accès rapides">
+                    <RouterLink to="/rendez-vous">
+                        <span class="quick-icon tone-blue"><i class="pi pi-calendar" aria-hidden="true" /></span>
+                        <span>Rendez-vous</span>
+                    </RouterLink>
+                    <RouterLink to="/consultations">
+                        <span class="quick-icon tone-teal"><i class="pi pi-file-edit" aria-hidden="true" /></span>
+                        <span>Consultations</span>
+                    </RouterLink>
+                    <RouterLink to="/paiements">
+                        <span class="quick-icon tone-orange"><i class="pi pi-wallet" aria-hidden="true" /></span>
+                        <span>Paiements</span>
+                    </RouterLink>
+                    <RouterLink to="/documents">
+                        <span class="quick-icon tone-blue"><i class="pi pi-folder-open" aria-hidden="true" /></span>
+                        <span>Documents</span>
+                    </RouterLink>
+                </nav>
+            </div>
         </template>
     </section>
 </template>

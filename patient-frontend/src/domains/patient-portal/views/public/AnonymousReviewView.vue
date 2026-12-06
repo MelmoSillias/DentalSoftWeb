@@ -1,5 +1,5 @@
 <script setup>
-import BrandMark from '@/shared/ui/BrandMark.vue';
+import IntroBand from '@/shared/ui/IntroBand.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { usePortalSettingsStore } from '@/domains/patient-portal/index.js';
 import { submitAnonymousAppreciation } from '@/domains/patient-portal/index.js';
@@ -79,8 +79,8 @@ async function copyPublicUrl() {
 
 <template>
     <main id="main-content" class="public-page">
+        <IntroBand kicker="Sans création de compte" icon="pi pi-star" />
         <section class="public-panel">
-            <BrandMark />
             <h1>Avis anonyme</h1>
             <p class="muted">Aucun compte n’est requis.</p>
 
@@ -157,10 +157,8 @@ async function copyPublicUrl() {
                     après validation par le cabinet.
                 </Message>
 
-                <Divider />
-                <p class="m-0 text-sm font-medium">
-                    QR code de la page d'avis anonyme
-                </p>
+                <div class="share-block">
+                <p class="block-title">QR code de la page d'avis anonyme</p>
                 <p class="muted text-sm">
                     Partagez ce QR pour collecter des avis anonymes en salle
                     d'attente.
@@ -178,6 +176,7 @@ async function copyPublicUrl() {
                         :label="copied ? 'Lien copié' : 'Copier le lien'"
                         @click="copyPublicUrl"
                     />
+                </div>
                 </div>
 
                 <Button

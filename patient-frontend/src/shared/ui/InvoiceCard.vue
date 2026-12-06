@@ -31,18 +31,19 @@ function onClick(event) {
                 <p class="item-title" :class="{ num: numeric }">{{ title }}</p>
                 <p v-if="meta" class="item-meta">{{ meta }}</p>
                 <p v-if="amount" class="item-amount num">{{ amount }}</p>
+                <StatusBadge v-if="status" :label="status" :tone="tone" />
             </div>
-            <StatusBadge v-if="status" class="item-badge" :label="status" :tone="tone" />
+            <button
+                v-if="expandable"
+                type="button"
+                class="chevron-btn"
+                :aria-expanded="expanded"
+                :aria-label="expanded ? 'Masquer le détail' : 'Voir le détail'"
+                @click.stop="emit('toggle')"
+            >
+                <i :class="expanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true" />
+            </button>
         </div>
         <div v-if="expanded && expandable" class="item-more-panel"><slot /></div>
-        <button
-            v-if="expandable"
-            type="button"
-            class="item-toggle"
-            :aria-expanded="expanded"
-            @click.stop="emit('toggle')"
-        >
-            {{ expanded ? 'Masquer' : 'Détail' }}
-        </button>
     </article>
 </template>

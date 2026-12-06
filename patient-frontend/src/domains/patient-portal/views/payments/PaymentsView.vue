@@ -92,6 +92,7 @@ const visibleItems = computed(() =>
             :value="formatMoney(pendingAmount)"
             hint="Montants pas encore validés par le cabinet."
             tone="orange"
+            icon="pi pi-clock"
         />
 
         <CollectionToolbar

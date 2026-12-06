@@ -8,7 +8,10 @@ defineProps({
 
 <template>
     <div class="patient-welcome">
-        <h1>{{ title }}</h1>
-        <p v-if="subtitle" :class="{ 'is-date': dated }">{{ subtitle }}</p>
+        <div class="patient-welcome-copy">
+            <h1>{{ title }}</h1>
+            <p v-if="subtitle" :class="{ 'is-date': dated }">{{ subtitle }}</p>
+        </div>
+        <slot />
     </div>
 </template>

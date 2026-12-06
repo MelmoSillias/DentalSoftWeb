@@ -1,5 +1,6 @@
 <script setup>
-import BrandMark from '@/shared/ui/BrandMark.vue';
+import IntroBand from '@/shared/ui/IntroBand.vue';
+import SpotArt from '@/shared/ui/SpotArt.vue';
 import { computed, onMounted } from 'vue';
 import { usePortalSettingsStore } from '@/domains/patient-portal/index.js';
 
@@ -25,8 +26,9 @@ function openShowcase() {
 
 <template>
     <main id="main-content" class="public-page">
+        <IntroBand kicker="Espace patient" icon="pi pi-shield" />
         <section class="public-panel">
-            <BrandMark />
+            <SpotArt name="care" />
             <h1>Portail fermé</h1>
             <Message severity="warn" :closable="false">{{ closedMessage }}</Message>
             <p class="muted">

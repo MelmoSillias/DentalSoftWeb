@@ -9,6 +9,10 @@ const loading = ref(false);
 const error = ref('');
 async function submit() {
     error.value = '';
+    if (!form.oldPassword || !form.newPassword || !form.confirmation) {
+        error.value = 'Tous les champs sont requis.';
+        return;
+    }
     if (form.newPassword !== form.confirmation) { error.value = 'Les mots de passe ne correspondent pas.'; return; }
     loading.value = true;
     try {
@@ -26,15 +30,15 @@ async function submit() {
         <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
         <div class="field-block">
             <label class="field-label" for="current-password">Mot de passe actuel</label>
-            <InputText id="current-password" v-model="form.oldPassword" type="password" autocomplete="current-password" required :disabled="loading" />
+            <Password v-model="form.oldPassword" input-id="current-password" autocomplete="current-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
         </div>
         <div class="field-block">
             <label class="field-label" for="new-password">Nouveau mot de passe</label>
-            <InputText id="new-password" v-model="form.newPassword" type="password" autocomplete="new-password" required :disabled="loading" />
+            <Password v-model="form.newPassword" input-id="new-password" autocomplete="new-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
         </div>
         <div class="field-block">
             <label class="field-label" for="confirm-password">Confirmer le mot de passe</label>
-            <InputText id="confirm-password" v-model="form.confirmation" type="password" autocomplete="new-password" required :disabled="loading" />
+            <Password v-model="form.confirmation" input-id="confirm-password" autocomplete="new-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
         </div>
         <p class="muted">Cette modification déconnecte vos sessions existantes.</p>
         <Button type="submit" label="Modifier le mot de passe" :loading="loading" />

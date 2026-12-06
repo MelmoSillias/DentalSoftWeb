@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue';
+import { formatWhen } from '@/shared/lib/patientFormat.js';
 import StatusBadge from './StatusBadge.vue';
 
 const props = defineProps({
@@ -25,7 +26,19 @@ const parts = computed(() => {
     };
 });
 
+const clock = computed(() => {
+    const date = new Date(props.date);
+    if (!props.date || Number.isNaN(date.getTime())) return '';
+    return date.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+});
+
+const dayPhrase = computed(() => formatWhen(props.date, { withTime: false }));
+
 const canExpand = computed(() => String(props.description || '').trim().length > 0);
+
+const featuredMeta = computed(() =>
+    [dayPhrase.value, props.doctor || 'Praticien à confirmer'].filter(Boolean).join(' · '),
+);
 
 function onClick(event) {
     if (!canExpand.value) return;
@@ -53,23 +66,25 @@ function onClick(event) {
             <span v-else class="item-icon" aria-hidden="true"><i class="pi pi-calendar" /></span>
             <div class="item-copy">
                 <p v-if="kicker" class="item-kicker">{{ kicker }}</p>
-                <p class="item-title">{{ whenLabel || 'Date à confirmer' }}</p>
-                <p class="item-meta">{{ doctor || 'Praticien à confirmer' }}</p>
+                <p v-if="featured" class="appt-clock">{{ clock || whenLabel || 'Horaire à confirmer' }}</p>
+                <p v-else class="item-title">{{ whenLabel || 'Date à confirmer' }}</p>
+                <p class="item-meta">{{ featured ? featuredMeta : (doctor || 'Praticien à confirmer') }}</p>
+                <StatusBadge v-if="status" :label="status" :tone="tone" />
             </div>
-            <StatusBadge v-if="status" class="item-badge" :label="status" :tone="tone" />
+            <button
+                v-if="canExpand"
+                type="button"
+                class="chevron-btn"
+                :aria-expanded="expanded"
+                :aria-label="expanded ? 'Masquer le détail' : 'Voir le détail'"
+                @click.stop="emit('toggle')"
+            >
+                <i :class="expanded ? 'pi pi-chevron-up' : 'pi pi-chevron-down'" aria-hidden="true" />
+            </button>
         </div>
         <div v-if="expanded && canExpand" class="item-more-panel">
             <p class="item-note">{{ description }}</p>
         </div>
         <div v-if="$slots.extra" class="item-foot"><slot name="extra" /></div>
-        <button
-            v-if="canExpand"
-            type="button"
-            class="item-toggle"
-            :aria-expanded="expanded"
-            @click.stop="emit('toggle')"
-        >
-            {{ expanded ? 'Masquer' : 'Détail' }}
-        </button>
     </article>
 </template>

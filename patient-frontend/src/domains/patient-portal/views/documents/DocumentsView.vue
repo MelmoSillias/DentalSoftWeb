@@ -126,6 +126,7 @@ const visibleItems = computed(() =>
             :value="formatMoney(amountDue)"
             hint="Sur l’ensemble de vos factures."
             tone="orange"
+            icon="pi pi-wallet"
         />
 
         <CollectionToolbar

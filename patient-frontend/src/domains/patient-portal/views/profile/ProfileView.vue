@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore, ChangePasswordForm } from '@/domains/auth/index.js';
 import { fetchPatientProfile } from '@/domains/patient-portal/index.js';
+import { initials } from '@/shared/lib/patientFormat.js';
 import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
 import cabinetConfig from '@/cabinetConfig.js';
 
@@ -35,7 +36,7 @@ const displayName = computed(() => {
 const displayEmail = computed(
     () => patient.value?.email || user.value.email || '-',
 );
-const initials = computed(() => (displayName.value || 'P').slice(0, 2).toUpperCase());
+const monogram = computed(() => initials(displayName.value));
 
 function logout() {
     authStore.logout();
@@ -48,7 +49,7 @@ function logout() {
         <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
 
         <header class="surface-block identity-card">
-            <span class="avatar-lg" aria-hidden="true">{{ initials }}</span>
+            <span class="avatar-lg" aria-hidden="true">{{ monogram }}</span>
             <div>
                 <h2 class="profile-name">{{ displayName }}</h2>
                 <p class="profile-email">{{ displayEmail }}</p>
@@ -140,6 +141,9 @@ function logout() {
 
         <ChangePasswordForm />
 
-        <button type="button" class="profile-logout" @click="logout">Se déconnecter</button>
+        <button type="button" class="profile-logout" @click="logout">
+            <i class="pi pi-sign-out" aria-hidden="true" />
+            Se déconnecter
+        </button>
     </div>
 </template>

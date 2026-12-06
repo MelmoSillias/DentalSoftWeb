@@ -45,8 +45,10 @@ function logout() { auth.logout(); router.push('/login'); }
         </aside>
         <div class="workspace">
             <main id="main-content" class="workspace-main">
-                <AppHeader :dark="isDark" @toggle-theme="toggleTheme" />
-                <div class="app-content"><slot /></div>
+                <div class="shell-frame">
+                    <AppHeader :dark="isDark" @toggle-theme="toggleTheme" />
+                    <div class="app-content"><slot /></div>
+                </div>
             </main>
         </div>
         <AppBottomNav />
