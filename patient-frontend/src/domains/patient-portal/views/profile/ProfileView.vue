@@ -1,9 +1,11 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue';
+import { useRouter } from 'vue-router';
 import { useAuthStore, ChangePasswordForm } from '@/domains/auth/index.js';
 import { fetchPatientProfile } from '@/domains/patient-portal/index.js';
 import cabinetConfig from '@/cabinetConfig.js';
 
+const router = useRouter();
 const authStore = useAuthStore();
 const user = computed(() => authStore.user || { name: 'Patient', email: '-' });
 
@@ -32,6 +34,11 @@ const displayName = computed(() => {
 const displayEmail = computed(
     () => patient.value?.email || user.value.email || '-',
 );
+
+function logout() {
+    authStore.logout();
+    router.push('/login');
+}
 </script>
 
 <template>
@@ -125,6 +132,10 @@ const displayEmail = computed(
         </div>
 
         <ChangePasswordForm />
+
+        <button type="button" class="profile-logout" @click="logout">
+            Se déconnecter
+        </button>
 
         <!-- Section assurance -->
         <div v-if="assurance" class="profile-section assurance-section">

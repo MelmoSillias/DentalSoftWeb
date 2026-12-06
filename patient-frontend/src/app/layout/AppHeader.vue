@@ -1,11 +1,9 @@
 <script setup>
 import { computed } from 'vue';
-import { useRoute } from 'vue-router';
 import { useAuthStore } from '@/domains/auth/index.js';
 import BrandMark from '@/shared/ui/BrandMark.vue';
 defineProps({ dark: Boolean });
 defineEmits(['toggle-theme']);
-const route = useRoute();
 const auth = useAuthStore();
 const initials = computed(() =>
     (auth.user?.name || 'P').slice(0, 2).toUpperCase(),
@@ -16,9 +14,6 @@ const initials = computed(() =>
         <RouterLink to="/dashboard" class="mobile-brand" aria-label="Accueil"
             ><BrandMark
         /></RouterLink>
-        <div class="header-context">
-            <span class="header-page">{{ route.meta.title }}</span>
-        </div>
         <div class="header-actions">
             <button
                 class="icon-button"

@@ -12,11 +12,11 @@ const auth = useAuthStore();
 const { isDark, initTheme, toggleTheme } = useTheme();
 const isSidebarCollapsed = ref(localStorage.getItem('patient-sidebar-collapsed') === 'true');
 const items = [
-    { label: 'Vue d’ensemble', icon: 'pi pi-th-large', to: '/dashboard' },
-    { label: 'Mes rendez-vous', icon: 'pi pi-calendar', to: '/rendez-vous' },
-    { label: 'Mes consultations', icon: 'pi pi-file-edit', to: '/consultations' },
-    { label: 'Mes paiements', icon: 'pi pi-wallet', to: '/paiements' },
-    { label: 'Mes documents', icon: 'pi pi-folder-open', to: '/documents' },
+    { label: 'Accueil', icon: 'pi pi-home', to: '/dashboard' },
+    { label: 'Rendez-vous', icon: 'pi pi-calendar', to: '/rendez-vous' },
+    { label: 'Consultations', icon: 'pi pi-file-edit', to: '/consultations' },
+    { label: 'Paiements', icon: 'pi pi-wallet', to: '/paiements' },
+    { label: 'Documents', icon: 'pi pi-folder-open', to: '/documents' },
 ];
 onMounted(initTheme);
 watch(isSidebarCollapsed, (value) => localStorage.setItem('patient-sidebar-collapsed', String(value)));
@@ -45,7 +45,7 @@ function logout() { auth.logout(); router.push('/login'); }
         </aside>
         <div class="workspace">
             <AppHeader :dark="isDark" @toggle-theme="toggleTheme" />
-            <main id="main-content" class="app-content"><slot /><footer class="page-footer"><span><i class="pi pi-shield" />Vos données restent confidentielles</span><button class="mobile-logout" type="button" @click="logout">Se déconnecter</button></footer></main>
+            <main id="main-content" class="app-content"><slot /></main>
         </div>
         <AppBottomNav />
     </div>

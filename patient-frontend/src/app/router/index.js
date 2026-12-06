@@ -35,8 +35,8 @@ const routes = [
         component: DashboardView,
         meta: {
             requiresAuth: true,
-            title: 'Vue d’ensemble',
-            breadcrumb: ['Accueil', 'Vue d’ensemble'],
+            title: 'Accueil',
+            breadcrumb: ['Accueil'],
         },
     },
     {

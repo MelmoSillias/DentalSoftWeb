@@ -6,6 +6,7 @@ import {
     fetchDocumentDetail,
     fetchPatientDocuments,
 } from '@/domains/patient-portal/index.js';
+import { formatMoney, formatWhen } from '@/shared/lib/patientFormat.js';
 
 const authStore = useAuthStore();
 const loading = ref(true);
@@ -37,14 +38,16 @@ async function toggleDetail(docId) {
 }
 
 function formatPrice(val) {
-    return Number(val || 0).toLocaleString('fr-FR') + ' FCFA';
+    return formatMoney(val);
 }
 
 function formatDate(value) {
-    if (!value) return '--';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '--';
-    return date.toLocaleDateString('fr-FR');
+    return formatWhen(value, { withTime: false }) || 'Date à confirmer';
+}
+
+function openRow(event, item) {
+    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
+    toggleDetail(item.id);
 }
 
 onMounted(async () => {
@@ -58,6 +61,9 @@ onMounted(async () => {
     try {
         const res = await fetchPatientDocuments(token);
         documents.value = Array.isArray(res?.items) ? res.items : [];
+        if (documents.value.some((item) => item.statut !== 'reglee' && Number(item.reste || 0) > 0)) {
+            filter.value = 'unpaid';
+        }
     } catch {
         loadError.value =
             'Impossible de charger vos données. Veuillez réessayer.';
@@ -77,6 +83,13 @@ const filters = [
     { label: 'Réglés', value: 'paid' },
     { label: 'À régler', value: 'unpaid' },
 ];
+const amountDue = computed(() =>
+    documents.value.reduce((sum, item) => {
+        if (item?.statut === 'reglee') return sum;
+        return sum + Number(item?.reste || 0);
+    }, 0),
+);
+
 const visibleItems = computed(() =>
     documents.value.filter((item) => {
         if (filter.value === 'paid' && item.statut !== 'reglee') return false;
@@ -104,6 +117,11 @@ const visibleItems = computed(() =>
     <section class="space-y-4">
         <header class="page-head">
             <h1 class="page-title">Documents</h1>
+            <div v-if="loading || amountDue > 0" class="page-summary">
+                <small>Reste à payer</small>
+                <Skeleton v-if="loading" width="8rem" height="1.25rem" />
+                <span v-else class="num">{{ formatMoney(amountDue) }}</span>
+            </div>
         </header>
 
         <CollectionToolbar
@@ -161,16 +179,17 @@ const visibleItems = computed(() =>
                 v-for="item in visibleItems"
                 :key="item.id"
                 class="record cols-doc"
-                :class="{ 'is-open': expandedId === item.id }"
+                :class="{ 'is-open': expandedId === item.id, 'is-actionable': true }"
                 role="row"
+                @click="openRow($event, item)"
             >
                 <div class="cell-lead">
                     <span class="cell-title">Facture #{{ item.id }}</span>
-                    <span class="cell-sub mobile-only num">{{ formatDate(item.date) }} · {{ Number(item.montant || 0).toLocaleString('fr-FR') }} FCFA</span>
+                    <span class="cell-sub mobile-only num">{{ formatDate(item.date) }} · {{ formatMoney(item.montant) }}</span>
                 </div>
                 <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
-                <span class="cell-num cell-extra">{{ Number(item.montant || 0).toLocaleString('fr-FR') }}</span>
-                <span class="cell-num cell-extra">{{ Number(item.reste || 0).toLocaleString('fr-FR') }}</span>
+                <span class="cell-num cell-extra">{{ formatMoney(item.montant) }}</span>
+                <span class="cell-num cell-extra">{{ formatMoney(item.reste) }}</span>
                 <span class="cell-status">
                     <Tag
                         :value="item.statut === 'reglee' ? 'Réglée' : 'Ouverte'"
@@ -237,13 +256,13 @@ const visibleItems = computed(() =>
                                         ligne.type ||
                                         '-'
                                     }}</span>
-                                    <span class="muted">{{
+                                    <span class="muted line-dent">{{
                                         ligne.dent || '-'
                                     }}</span>
-                                    <span class="text-right">{{
+                                    <span class="text-right line-qty">{{
                                         ligne.quantite || ligne.qte
                                     }}</span>
-                                    <span class="text-right muted">{{
+                                    <span class="text-right muted line-unit">{{
                                         formatPrice(
                                             ligne.prix || ligne.montant,
                                         )

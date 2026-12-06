@@ -3,19 +3,28 @@ import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import { fetchPatientAppointments } from '@/domains/patient-portal/index.js';
+import { formatWhen } from '@/shared/lib/patientFormat.js';
 
 const authStore = useAuthStore();
 const loading = ref(true);
 const appointments = ref([]);
 
 function formatDate(value) {
-    if (!value) return '--';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '--';
-    return date.toLocaleString('fr-FR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    return formatWhen(value) || 'Date à confirmer';
+}
+
+function isUpcoming(item) {
+    return (
+        item?.dateRdv &&
+        new Date(item.dateRdv).getTime() >= Date.now() &&
+        !/annul|cancel/i.test(item.statut || '')
+    );
+}
+
+function openRow(event, item) {
+    if (!item.description) return;
+    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
+    expandedId.value = expandedId.value === item.id ? null : item.id;
 }
 
 onMounted(async () => {
@@ -40,8 +49,14 @@ onMounted(async () => {
 function reloadPage() {
     window.location.reload();
 }
+
+function resetFilters() {
+    const showPast = filter.value === 'upcoming' && !search.value.trim();
+    search.value = '';
+    filter.value = showPast ? 'past' : 'all';
+}
 const search = ref('');
-const filter = ref('all');
+const filter = ref('upcoming');
 const loadError = ref('');
 const expandedId = ref(null);
 const filters = [
@@ -50,31 +65,38 @@ const filters = [
     { label: 'Passés', value: 'past' },
 ];
 const visibleItems = computed(() =>
-    appointments.value.filter((item) => {
-        if (
-            filter.value === 'upcoming' &&
-            (new Date(item.dateRdv) < new Date() ||
-                /annul|cancel/i.test(item.statut || ''))
-        )
-            return false;
-        if (filter.value === 'past' && new Date(item.dateRdv) >= new Date())
-            return false;
-        const terms = [
-            item.id,
-            item.type,
-            item.description,
-            item.medecin?.nom,
-            item.noteSeance,
-            item.statut,
-            item.modePaiement,
-            item.montant,
-            formatDate(item.dateRdv),
-        ]
-            .filter((v) => v != null)
-            .join(' ')
-            .toLocaleLowerCase('fr');
-        return terms.includes(search.value.trim().toLocaleLowerCase('fr'));
-    }),
+    appointments.value
+        .filter((item) => {
+            if (filter.value === 'upcoming' && !isUpcoming(item)) return false;
+            if (
+                filter.value === 'past' &&
+                (isUpcoming(item) || /annul|cancel/i.test(item.statut || ''))
+            )
+                return false;
+            const terms = [
+                item.id,
+                item.type,
+                item.description,
+                item.medecin?.nom,
+                item.noteSeance,
+                item.statut,
+                item.modePaiement,
+                item.montant,
+                formatDate(item.dateRdv),
+            ]
+                .filter((v) => v != null)
+                .join(' ')
+                .toLocaleLowerCase('fr');
+            return terms.includes(search.value.trim().toLocaleLowerCase('fr'));
+        })
+        .sort((a, b) => {
+            const aUp = isUpcoming(a);
+            const bUp = isUpcoming(b);
+            if (aUp !== bUp) return aUp ? -1 : 1;
+            const delta =
+                new Date(a.dateRdv).getTime() - new Date(b.dateRdv).getTime();
+            return aUp ? delta : -delta;
+        }),
 );
 </script>
 
@@ -110,7 +132,7 @@ const visibleItems = computed(() =>
         >
             <i class="pi pi-calendar-times empty-icon" />
             <p class="muted m-0">
-                Aucun rendez-vous planifié pour le moment.
+                Aucun rendez-vous pour le moment. L’accueil du cabinet vous contacte pour en fixer un.
             </p>
         </div>
 
@@ -118,15 +140,18 @@ const visibleItems = computed(() =>
             v-else-if="!loadError && visibleItems.length === 0"
             class="empty-card"
         >
-            <i class="pi pi-search empty-icon" />
-            <p class="muted">Aucun résultat pour ces critères.</p>
+            <i class="pi pi-calendar empty-icon" />
+            <p class="muted">
+                {{
+                    filter === 'upcoming' && !search.trim()
+                        ? 'Aucun rendez-vous à venir.'
+                        : 'Aucun résultat pour ces critères.'
+                }}
+            </p>
             <Button
-                label="Réinitialiser les filtres"
+                :label="filter === 'upcoming' && !search.trim() ? 'Voir les rendez-vous passés' : 'Réinitialiser les filtres'"
                 text
-                @click="
-                    search = '';
-                    filter = 'all';
-                "
+                @click="resetFilters"
             />
         </div>
         <div v-else-if="!loadError" class="record-list" role="table">
@@ -139,8 +164,9 @@ const visibleItems = computed(() =>
                 v-for="item in visibleItems"
                 :key="item.id"
                 class="record cols-3"
-                :class="{ 'is-open': expandedId === item.id }"
+                :class="{ 'is-open': expandedId === item.id, 'is-actionable': !!item.description }"
                 role="row"
+                @click="openRow($event, item)"
             >
                 <div class="cell-lead">
                     <span class="cell-title">{{ formatDate(item.dateRdv) }}</span>

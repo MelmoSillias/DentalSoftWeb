@@ -8,6 +8,7 @@ import {
     fetchPatientConsultations,
     submitConsultationAppreciation,
 } from '@/domains/patient-portal/index.js';
+import { formatMoney, formatWhen } from '@/shared/lib/patientFormat.js';
 
 const authStore = useAuthStore();
 const loading = ref(true);
@@ -52,7 +53,7 @@ async function toggleDetail(consultationId) {
 }
 
 function formatPrice(val) {
-    return Number(val || 0).toLocaleString('fr-FR') + ' FCFA';
+    return formatMoney(val);
 }
 const consultations = ref([]);
 const appreciationByConsultation = ref({});
@@ -67,13 +68,16 @@ const closedWithoutFeedback = computed(() =>
 );
 
 function formatDate(value) {
-    if (!value) return '--';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '--';
-    return date.toLocaleString('fr-FR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    return formatWhen(value) || 'Date à confirmer';
+}
+
+function needsReview(item) {
+    return Number(item?.statut || 0) === 1 && !appreciationByConsultation.value[item.id];
+}
+
+function openRow(event, item) {
+    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
+    toggleDetail(item.id);
 }
 
 function statusLabel(statut) {
@@ -279,15 +283,17 @@ const visibleItems = computed(() =>
                 v-for="item in visibleItems"
                 :key="item.id"
                 class="record cols-consult"
-                :class="{ 'is-open': expandedId === item.id }"
+                :class="{ 'is-open': expandedId === item.id, 'is-actionable': true }"
                 role="row"
+                @click="openRow($event, item)"
             >
                 <div class="cell-lead">
                     <span class="cell-title">{{ item.type || 'Consultation' }}</span>
-                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || '--' }}</span>
+                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || 'Praticien à confirmer' }}</span>
+                    <span v-if="needsReview(item)" class="review-cue">Avis à donner</span>
                 </div>
                 <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
-                <span class="cell-text cell-extra">{{ item?.medecin?.nom || '--' }}</span>
+                <span class="cell-text cell-extra">{{ item?.medecin?.nom || 'Praticien à confirmer' }}</span>
                 <span class="cell-status">
                     <Tag
                         :value="statusLabel(item.statut)"
@@ -362,13 +368,13 @@ const visibleItems = computed(() =>
                                     <span class="acte-type">{{
                                         acte.type || acte.description || '-'
                                     }}</span>
-                                    <span class="muted">{{
+                                    <span class="muted line-dent">{{
                                         acte.dent || '-'
                                     }}</span>
-                                    <span class="text-right">{{
+                                    <span class="text-right line-qty">{{
                                         acte.quantite
                                     }}</span>
-                                    <span class="text-right muted">{{
+                                    <span class="text-right muted line-unit">{{
                                         formatPrice(acte.prix)
                                     }}</span>
                                     <span class="text-right acte-total">{{

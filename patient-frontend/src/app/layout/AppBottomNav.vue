@@ -1,10 +1,10 @@
 <script setup>
 const items = [
     { label: 'Accueil', icon: 'pi pi-home', to: '/dashboard' },
-    { label: 'Consultations', icon: 'pi pi-file-edit', to: '/consultations' },
-    { label: 'Rendez-vous', icon: 'pi pi-calendar', to: '/rendez-vous' },
+    { label: 'RDV', icon: 'pi pi-calendar', to: '/rendez-vous' },
+    { label: 'Soins', icon: 'pi pi-file-edit', to: '/consultations' },
     { label: 'Paiements', icon: 'pi pi-wallet', to: '/paiements' },
-    { label: 'Documents', icon: 'pi pi-folder-open', to: '/documents' },
+    { label: 'Docs', icon: 'pi pi-folder-open', to: '/documents' },
 ];
 </script>
 <template>

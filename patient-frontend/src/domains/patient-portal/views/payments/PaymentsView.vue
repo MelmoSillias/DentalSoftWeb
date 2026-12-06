@@ -3,23 +3,27 @@ import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import { fetchPatientPayments } from '@/domains/patient-portal/index.js';
+import { formatMoney, formatWhen } from '@/shared/lib/patientFormat.js';
 
 const authStore = useAuthStore();
 const loading = ref(true);
 const payments = ref([]);
 
-const totalPaid = computed(() =>
-    payments.value.reduce((sum, item) => sum + Number(item?.montant || 0), 0),
+const pendingAmount = computed(() =>
+    payments.value.reduce(
+        (sum, item) => (item?.validated ? sum : sum + Number(item?.montant || 0)),
+        0,
+    ),
 );
 
 function formatDate(value) {
-    if (!value) return '--';
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return '--';
-    return date.toLocaleString('fr-FR', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-    });
+    return formatWhen(value) || 'Date à confirmer';
+}
+
+function openRow(event, item) {
+    if (!item.description) return;
+    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
+    expandedId.value = expandedId.value === item.id ? null : item.id;
 }
 
 onMounted(async () => {
@@ -33,6 +37,7 @@ onMounted(async () => {
     try {
         const res = await fetchPatientPayments(token);
         payments.value = Array.isArray(res?.items) ? res.items : [];
+        if (payments.value.some((item) => !item.validated)) filter.value = 'pending';
     } catch {
         loadError.value =
             'Impossible de charger vos données. Veuillez réessayer.';
@@ -54,25 +59,30 @@ const filters = [
     { label: 'En attente', value: 'pending' },
 ];
 const visibleItems = computed(() =>
-    payments.value.filter((item) => {
-        if (filter.value === 'validated' && !item.validated) return false;
-        if (filter.value === 'pending' && item.validated) return false;
-        const terms = [
-            item.id,
-            item.type,
-            item.description,
-            item.medecin?.nom,
-            item.noteSeance,
-            item.statut,
-            item.modePaiement,
-            item.montant,
-            formatDate(item.date),
-        ]
-            .filter((v) => v != null)
-            .join(' ')
-            .toLocaleLowerCase('fr');
-        return terms.includes(search.value.trim().toLocaleLowerCase('fr'));
-    }),
+    payments.value
+        .filter((item) => {
+            if (filter.value === 'validated' && !item.validated) return false;
+            if (filter.value === 'pending' && item.validated) return false;
+            const terms = [
+                item.id,
+                item.type,
+                item.description,
+                item.medecin?.nom,
+                item.noteSeance,
+                item.statut,
+                item.modePaiement,
+                item.montant,
+                formatDate(item.date),
+            ]
+                .filter((v) => v != null)
+                .join(' ')
+                .toLocaleLowerCase('fr');
+            return terms.includes(search.value.trim().toLocaleLowerCase('fr'));
+        })
+        .sort((a, b) => {
+            if (Boolean(a.validated) !== Boolean(b.validated)) return a.validated ? 1 : -1;
+            return new Date(b.date).getTime() - new Date(a.date).getTime();
+        }),
 );
 </script>
 
@@ -80,11 +90,10 @@ const visibleItems = computed(() =>
     <section class="space-y-4">
         <header class="page-head">
             <h1 class="page-title">Paiements</h1>
-            <div class="page-summary">
-                <small>Total réglé</small>
+            <div v-if="loading || pendingAmount > 0" class="page-summary">
+                <small>En attente de validation</small>
                 <Skeleton v-if="loading" width="8rem" height="1.25rem" />
-                <span v-else class="num">{{ Math.round(totalPaid).toLocaleString('fr-FR') }} FCFA</span>
-                <RouterLink to="/documents">Documents</RouterLink>
+                <span v-else class="num">{{ formatMoney(pendingAmount) }}</span>
             </div>
         </header>
 
@@ -141,11 +150,12 @@ const visibleItems = computed(() =>
                 v-for="item in visibleItems"
                 :key="item.id"
                 class="record cols-pay"
-                :class="{ 'is-open': expandedId === item.id }"
+                :class="{ 'is-open': expandedId === item.id, 'is-actionable': !!item.description }"
                 role="row"
+                @click="openRow($event, item)"
             >
                 <div class="cell-lead">
-                    <span class="cell-title num">{{ Number(item?.montant || 0).toLocaleString('fr-FR') }} FCFA</span>
+                    <span class="cell-title num">{{ formatMoney(item?.montant) }}</span>
                     <span class="cell-sub mobile-only">{{ formatDate(item.date) }}</span>
                 </div>
                 <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
