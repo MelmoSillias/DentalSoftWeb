@@ -46,7 +46,8 @@ onBeforeUnmount(() => {
     <RouterView v-slot="{ Component, route }">
         <component :is="route.meta.requiresAuth ? AppLayout : 'div'" class="route-host">
             <Transition name="portal-page" mode="out-in">
-                <component :is="Component" :key="`${auth.version}:${route.path}`" />
+                <!-- Public pages stay mounted: login clears the session version before the request returns. -->
+                <component :is="Component" :key="route.meta.requiresAuth ? `${auth.version}:${route.path}` : route.path" />
             </Transition>
         </component>
     </RouterView>

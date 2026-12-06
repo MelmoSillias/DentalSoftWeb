@@ -78,10 +78,19 @@ const pinia = createPinia();
 app.use(pinia);
 const auth = useAuthStore(pinia);
 configureApiSession(auth);
+function redirectAfterLogin(current) {
+    const requested = current.query.redirect;
+    if (typeof requested === 'string' && requested.startsWith('/') && !requested.startsWith('//') && !requested.startsWith('/login')) return requested;
+    return '/dashboard';
+}
 watch(() => auth.version, () => {
     if (!auth.isAuthenticated && router.currentRoute.value.meta.requiresAuth) {
         void router.replace({ name: 'login', query: { redirect: router.currentRoute.value.fullPath } });
     }
+});
+watch(() => auth.isAuthenticated, (authenticated) => {
+    const current = router.currentRoute.value;
+    if (authenticated && current.name === 'login') void router.replace(redirectAfterLogin(current));
 });
 startPwaUpdates();
 app.use(router);
