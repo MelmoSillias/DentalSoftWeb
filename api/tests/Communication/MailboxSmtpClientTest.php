@@ -32,6 +32,11 @@ final class MailboxSmtpClientTest extends TestCase
             "250 queued\r\n",
         ]);
         $client = new MailboxSmtpClient(new MailboxHostPolicy(['imap.example.org']));
+        $raw = $client->rfc822('contact@example.org', 'patient@example.org', 'Re: demande', '.bonjour', '<new@example.org>', '<parent@example.org>');
+        self::assertStringContainsString("\r\n.bonjour\r\n", $raw);
+        self::assertStringNotContainsString('..bonjour', $raw);
+        self::assertStringContainsString('In-Reply-To: <parent@example.org>', $raw);
+        self::assertStringContainsString('Date: ', $raw);
         $client->deliver($link, true, 'contact@example.org', 'app-password', 'contact@example.org', 'patient@example.org', 'Re: demande', ".bonjour");
 
         $sent = implode("\n", $link->commands);

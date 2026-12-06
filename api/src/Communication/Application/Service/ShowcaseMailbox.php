@@ -333,7 +333,43 @@ final class ShowcaseMailbox
         return $count;
     }
 
-    /** @return array{rfcMessageId: string, inReplyTo: ?string, from: string} */
+    /**
+     * The reply points at the latest incoming message, even when a later outbound id exists.
+     *
+     * @return array{inReplyTo: ?string, references: ?string, inboundIds: list<string>}
+     */
+    public static function replyThreading(ShowcaseMessage $message): array
+    {
+        $ids = [];
+        $inbound = [];
+        $rootId = self::normalizeMessageId($message->rfcMessageId ?? '');
+        if ($rootId !== null) {
+            $ids[] = $rootId;
+            $inbound[] = $rootId;
+        }
+        foreach ($message->orderedEntries() as $entry) {
+            if ($entry->channel !== 'email') {
+                continue;
+            }
+            $id = self::normalizeMessageId($entry->rfcMessageId ?? '');
+            if ($id === null) {
+                continue;
+            }
+            $ids[] = $id;
+            if ($entry->direction === 'in') {
+                $inbound[] = $id;
+            }
+        }
+        $parent = $inbound !== [] ? $inbound[array_key_last($inbound)] : ($ids === [] ? null : $ids[array_key_last($ids)]);
+
+        return [
+            'inReplyTo' => $parent,
+            'references' => self::referencesHeader($ids),
+            'inboundIds' => array_values(array_unique($inbound)),
+        ];
+    }
+
+    /** @return array{rfcMessageId: string, inReplyTo: ?string, from: string, copiedToMailbox: bool, answered: bool, warning: ?string} */
     public function sendEmail(ShowcaseMessage $message, string $body): array
     {
         if (!$this->internet->isEnabled()) { throw new \RuntimeException($this->internet->disabledMessage()); }
@@ -342,20 +378,73 @@ final class ShowcaseMailbox
         if (!self::validEmail($from) || !self::validEmail($message->sender)) { throw new \RuntimeException('Envoi email impossible : l’adresse du cabinet ou celle du patient est invalide.'); }
         if (!$this->isConfigured($config)) { throw new \RuntimeException('Envoi email impossible : l’email de contact n’est pas connecté. Un administrateur doit l’enregistrer dans Messagerie.'); }
         $password = $this->crypto->decrypt($config['password'], $this->credentialContext($config));
-        $ids = [];
-        $rootId = self::normalizeMessageId($message->rfcMessageId ?? '');
-        if ($rootId !== null) { $ids[] = $rootId; }
-        foreach ($message->orderedEntries() as $entry) {
-            if ($entry->channel !== 'email') { continue; }
-            $id = self::normalizeMessageId($entry->rfcMessageId ?? '');
-            if ($id !== null) { $ids[] = $id; }
-        }
+        $threading = self::replyThreading($message);
         $messageId = self::generateMessageId($from);
-        $inReplyTo = $ids === [] ? null : $ids[array_key_last($ids)];
         $subject = mb_encode_mimeheader('Re: '.preg_replace('/[\x00-\x1f\x7f]/', '', $message->subject), 'UTF-8');
-        $this->smtp->send($config['host'], $config['username'], $password, $from, $message->sender, $subject, $body, $messageId, $inReplyTo, self::referencesHeader($ids));
+        $rfc822 = $this->smtp->send($config['host'], $config['username'], $password, $from, $message->sender, $subject, $body, $messageId, $threading['inReplyTo'], $threading['references']);
+        $filed = $this->fileInMailbox($config, $rfc822, $messageId, $threading['inboundIds']);
 
-        return ['rfcMessageId' => $messageId, 'inReplyTo' => $inReplyTo, 'from' => $from];
+        return [
+            'rfcMessageId' => $messageId,
+            'inReplyTo' => $threading['inReplyTo'],
+            'from' => $from,
+            'copiedToMailbox' => $filed['copied'],
+            'answered' => $filed['answered'],
+            'warning' => self::replyWarning($filed['copied'], $filed['answered'], $threading['inReplyTo']),
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $config
+     * @param list<string> $inboundIds
+     * @return array{copied: bool, answered: bool}
+     */
+    private function fileInMailbox(array $config, string $rfc822, string $messageId, array $inboundIds): array
+    {
+        try {
+            $connection = $this->connect($config);
+        } catch (\Throwable) {
+            return ['copied' => false, 'answered' => false];
+        }
+        $copied = false;
+        $answered = false;
+        try {
+            try {
+                $folder = $connection->sentFolder();
+                if ($folder !== null) {
+                    $connection->storeReply($folder, $rfc822, $messageId);
+                    $copied = true;
+                }
+            } catch (\Throwable) {
+                $copied = false;
+            }
+            try {
+                if ($inboundIds !== []) {
+                    $answered = $connection->markAnswered($inboundIds);
+                }
+            } catch (\Throwable) {
+                $answered = false;
+            }
+        } finally {
+            $connection->disconnect();
+        }
+
+        return ['copied' => $copied, 'answered' => $answered];
+    }
+
+    private static function replyWarning(bool $copied, bool $answered, ?string $inReplyTo): ?string
+    {
+        if (!$copied && $inReplyTo !== null && !$answered) {
+            return 'Email envoyé au patient, mais la boîte d’origine n’a ni la copie ni le marquage de réponse sur le message reçu.';
+        }
+        if (!$copied) {
+            return 'Email envoyé au patient, mais la copie n’a pas été enregistrée dans le dossier Envoyés de la boîte.';
+        }
+        if ($inReplyTo !== null && !$answered) {
+            return 'Email enregistré dans Envoyés, mais le message reçu n’a pas été marqué comme répondu.';
+        }
+
+        return null;
     }
 
     /**

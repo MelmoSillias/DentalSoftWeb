@@ -121,6 +121,18 @@ final class ShowcaseTest extends TestCase
         self::assertArrayNotHasKey('replies', $exported);
         self::assertSame('out', $exported['entries'][0]['direction']);
         self::assertSame('<form@example.org> <reply@cabinet.example>', ShowcaseMailbox::referencesHeader(['<form@example.org>', '<reply@cabinet.example>']));
+        self::assertSame('<form@example.org>', ShowcaseMailbox::replyThreading($message)['inReplyTo']);
+        $followUp = new ShowcaseMessageEntry();
+        $followUp->direction = 'in';
+        $followUp->channel = 'email';
+        $followUp->body = 'Je confirme.';
+        $followUp->occurredAt = new \DateTimeImmutable('2026-11-07T10:00:00+00:00');
+        $followUp->rfcMessageId = '<patient-follow-up@example.org>';
+        $message->addEntry($followUp);
+        $threading = ShowcaseMailbox::replyThreading($message);
+        self::assertSame('<patient-follow-up@example.org>', $threading['inReplyTo']);
+        self::assertSame(['<form@example.org>', '<patient-follow-up@example.org>'], $threading['inboundIds']);
+        self::assertStringContainsString('<reply@cabinet.example>', (string) $threading['references']);
     }
 
     public function testReplyEndpointDoesNotForceHandledStatus(): void

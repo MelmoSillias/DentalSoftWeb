@@ -19,7 +19,7 @@ final class MailboxSmtpClient
         ?string $messageId = null,
         ?string $inReplyTo = null,
         ?string $references = null,
-    ): void {
+    ): string {
         if (preg_match('/[\x00-\x1f\x7f]/', $username.$password)) {
             throw new MailboxSmtpException('Envoi email impossible : l’identifiant ou le mot de passe de la boîte contient des caractères interdits. Reconnectez l’email de contact.', true);
         }
@@ -42,8 +42,7 @@ final class MailboxSmtpClient
                 continue;
             }
             try {
-                $this->deliver($link, $implicitTls, $username, $password, $from, $to, $subject, $body, $messageId, $inReplyTo, $references);
-                return;
+                return $this->deliver($link, $implicitTls, $username, $password, $from, $to, $subject, $body, $messageId, $inReplyTo, $references);
             } catch (MailboxSmtpException $error) {
                 if ($error->definite) {
                     throw $error;
@@ -72,7 +71,7 @@ final class MailboxSmtpClient
         ?string $messageId = null,
         ?string $inReplyTo = null,
         ?string $references = null,
-    ): void {
+    ): string {
         $this->expect($link, 220, 'Le serveur SMTP n’a pas envoyé de message d’accueil.');
         $hello = $this->command($link, 'EHLO dentalsoft');
         if (!$implicitTls) {
@@ -99,8 +98,11 @@ final class MailboxSmtpClient
             $this->command($link, 'MAIL FROM:<'.$from.'>', 250, 'Envoi email refusé : le serveur SMTP n’accepte pas l’expéditeur '.$from.'. Autorisez cette adresse sur le compte mail connecté.', true);
             $this->command($link, 'RCPT TO:<'.$to.'>', 250, 'Envoi email refusé : le serveur SMTP n’accepte pas le destinataire '.$to.'. Vérifiez l’adresse email du patient.', true);
             $this->command($link, 'DATA', 354, 'Envoi email refusé : le serveur SMTP n’accepte pas le contenu du message.', true);
-            $link->write($this->messageData($from, $to, $subject, $body, $messageId, $inReplyTo, $references));
+            $message = $this->rfc822($from, $to, $subject, $body, $messageId, $inReplyTo, $references);
+            $link->write($this->smtpPayload($message));
             $this->expect($link, 250, 'Envoi email refusé : le serveur SMTP a rejeté le message après réception du contenu.', true);
+
+            return $message;
         } catch (MailboxSmtpException $error) {
             if ($error->definite) {
                 throw $error;
@@ -173,12 +175,12 @@ final class MailboxSmtpClient
         return [$code, implode(' ', $text)];
     }
 
-    private function messageData(string $from, string $to, string $subject, string $body, ?string $messageId = null, ?string $inReplyTo = null, ?string $references = null): string
+    public function rfc822(string $from, string $to, string $subject, string $body, ?string $messageId = null, ?string $inReplyTo = null, ?string $references = null, ?\DateTimeImmutable $date = null): string
     {
         $subject = str_replace(["\r", "\n"], '', $subject);
         $text = str_replace(["\r\n", "\r"], "\n", $body);
         $encoded = quoted_printable_encode($text);
-        $encoded = preg_replace('/^\./m', '..', $encoded) ?? $encoded;
+        $date ??= new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
         $threading = '';
         foreach (['Message-ID' => $messageId, 'In-Reply-To' => $inReplyTo, 'References' => $references] as $name => $value) {
             $clean = self::headerValue($value);
@@ -187,7 +189,8 @@ final class MailboxSmtpClient
             }
         }
 
-        return 'From: '.$from."\r\n"
+        return 'Date: '.$date->format('D, d M Y H:i:s O')."\r\n"
+            .'From: '.$from."\r\n"
             .'To: '.$to."\r\n"
             .'Subject: '.$subject."\r\n"
             .$threading
@@ -196,7 +199,14 @@ final class MailboxSmtpClient
             ."Content-Transfer-Encoding: quoted-printable\r\n"
             ."\r\n"
             .$encoded
-            ."\r\n.\r\n";
+            ."\r\n";
+    }
+
+    private function smtpPayload(string $message): string
+    {
+        $stuffed = preg_replace('/^\./m', '..', $message) ?? $message;
+
+        return $stuffed.".\r\n";
     }
 
     private static function headerValue(?string $value): ?string

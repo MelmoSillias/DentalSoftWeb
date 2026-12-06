@@ -118,6 +118,7 @@ final class ShowcaseController extends AbstractController
         $rfcMessageId = null;
         $inReplyTo = null;
         $senderAddress = '';
+        $warning = null;
         if ($channel === 'sms') {
             $phone = trim((string) ($data['phone'] ?? ''));
             if (!preg_match('/^\+?[0-9]{8,15}$/D', $phone) || mb_strlen($body) > 160) {
@@ -133,6 +134,11 @@ final class ShowcaseController extends AbstractController
             $rfcMessageId = $sent['rfcMessageId'];
             $inReplyTo = $sent['inReplyTo'];
             $senderAddress = $sent['from'];
+            $delivery = ['status' => 'accepted', 'mailboxCopy' => $sent['copiedToMailbox']];
+            if ($inReplyTo !== null) {
+                $delivery['answered'] = $sent['answered'];
+            }
+            $warning = $sent['warning'];
         }
         $user = $this->getUser();
         $entry = new ShowcaseMessageEntry();
@@ -148,7 +154,12 @@ final class ShowcaseController extends AbstractController
         $entry->userId = $user instanceof User ? $user->getId() : null;
         $message->addEntry($entry);
         $this->em->flush();
-        return $this->json($message->toArray());
+        $payload = $message->toArray();
+        if (is_string($warning) && $warning !== '') {
+            $payload['warning'] = $warning;
+        }
+
+        return $this->json($payload);
     }
 
     #[Route('/portals', name: 'portals', methods: ['GET'])]

@@ -99,27 +99,36 @@ async function copyPublicUrl() {
                     </button>
                 </div>
 
-                <div class="field-stack mt-3">
-                    <InputText
-                        aria-label="Nom (facultatif)"
-                        autocomplete="name"
-                        v-model="form.authorName"
-                        placeholder="Nom (facultatif)"
-                    />
-                    <InputText
-                        aria-label="Email (facultatif)"
-                        type="email"
-                        autocomplete="email"
-                        v-model="form.authorEmail"
-                        placeholder="Email (facultatif)"
-                    />
-                    <textarea
-                        aria-label="Votre avis"
-                        v-model="form.comment"
-                        rows="4"
-                        class="feedback-textarea"
-                        placeholder="Votre avis"
-                    />
+                <div class="field-stack">
+                    <div class="field-block">
+                        <label class="field-label" for="review-name">Nom (facultatif)</label>
+                        <InputText
+                            id="review-name"
+                            autocomplete="name"
+                            v-model="form.authorName"
+                            placeholder="Votre nom"
+                        />
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="review-email">Email (facultatif)</label>
+                        <InputText
+                            id="review-email"
+                            type="email"
+                            autocomplete="email"
+                            v-model="form.authorEmail"
+                            placeholder="vous@exemple.com"
+                        />
+                    </div>
+                    <div class="field-block">
+                        <label class="field-label" for="review-comment">Votre avis</label>
+                        <textarea
+                            id="review-comment"
+                            v-model="form.comment"
+                            rows="4"
+                            class="feedback-textarea"
+                            placeholder="Partagez votre ressenti"
+                        />
+                    </div>
                 </div>
 
                 <Button

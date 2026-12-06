@@ -3,6 +3,7 @@ import { ref, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore, ChangePasswordForm } from '@/domains/auth/index.js';
 import { fetchPatientProfile } from '@/domains/patient-portal/index.js';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
 import cabinetConfig from '@/cabinetConfig.js';
 
 const router = useRouter();
@@ -34,6 +35,7 @@ const displayName = computed(() => {
 const displayEmail = computed(
     () => patient.value?.email || user.value.email || '-',
 );
+const initials = computed(() => (displayName.value || 'P').slice(0, 2).toUpperCase());
 
 function logout() {
     authStore.logout();
@@ -43,12 +45,12 @@ function logout() {
 
 <template>
     <div class="profile-page">
-        <Message v-if="loadError" severity="warn" :closable="false">{{
-            loadError
-        }}</Message>
-        <header class="profile-identity">
+        <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
+
+        <header class="surface-block identity-card">
+            <span class="avatar-lg" aria-hidden="true">{{ initials }}</span>
             <div>
-                <h1 class="profile-name">{{ displayName }}</h1>
+                <h2 class="profile-name">{{ displayName }}</h2>
                 <p class="profile-email">{{ displayEmail }}</p>
             </div>
             <div class="cabinet-chip">
@@ -58,129 +60,86 @@ function logout() {
                     class="cabinet-logo"
                     @error="$event.target.style.display = 'none'"
                 />
-                <span class="cabinet-label">{{
-                    cabinetConfig.displayName
-                }}</span>
+                <span class="cabinet-label">{{ cabinetConfig.displayName }}</span>
             </div>
         </header>
 
-        <div v-if="loading" class="profile-section">
-            <Skeleton height="1rem" class="mb-2" />
-            <Skeleton height="1rem" width="70%" />
-        </div>
+        <LoadingSkeleton v-if="loading" :rows="2" />
 
-        <div v-else-if="patient" class="profile-section">
-            <p class="section-title">Informations personnelles</p>
-            <div class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-user" /> Nom complet</span
-                >
-                <span class="info-value"
-                    >{{ patient.prenom }} {{ patient.nom }}</span
-                >
+        <section v-else-if="patient" class="surface-block">
+            <h2 class="block-title">Informations personnelles</h2>
+            <div class="info-list">
+                <div class="info-row">
+                    <span class="info-label"><i class="pi pi-user" /> Nom complet</span>
+                    <span class="info-value">{{ patient.prenom }} {{ patient.nom }}</span>
+                </div>
+                <div v-if="patient.telephone" class="info-row">
+                    <span class="info-label"><i class="pi pi-phone" /> Téléphone</span>
+                    <span class="info-value">{{ patient.telephone }}</span>
+                </div>
+                <div v-if="patient.email" class="info-row">
+                    <span class="info-label"><i class="pi pi-envelope" /> Email</span>
+                    <span class="info-value">{{ patient.email }}</span>
+                </div>
+                <div v-if="patient.dateNaissance" class="info-row">
+                    <span class="info-label"><i class="pi pi-calendar" /> Date de naissance</span>
+                    <span class="info-value">{{ patient.dateNaissance }}</span>
+                </div>
+                <div v-if="patient.sexe" class="info-row">
+                    <span class="info-label"><i class="pi pi-user" /> Sexe</span>
+                    <span class="info-value">{{ patient.sexe }}</span>
+                </div>
+                <div v-if="patient.adresse" class="info-row">
+                    <span class="info-label"><i class="pi pi-map-marker" /> Adresse</span>
+                    <span class="info-value">{{ patient.adresse }}</span>
+                </div>
+                <div v-if="patient.numCarnet" class="info-row">
+                    <span class="info-label"><i class="pi pi-id-card" /> N° carnet</span>
+                    <span class="info-value">{{ patient.numCarnet }}</span>
+                </div>
             </div>
-            <div v-if="patient.telephone" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-phone" /> Téléphone</span
-                >
-                <span class="info-value">{{ patient.telephone }}</span>
-            </div>
-            <div v-if="patient.email" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-envelope" /> Email</span
-                >
-                <span class="info-value">{{ patient.email }}</span>
-            </div>
-            <div v-if="patient.dateNaissance" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-calendar" /> Date de naissance</span
-                >
-                <span class="info-value">{{ patient.dateNaissance }}</span>
-            </div>
-            <div v-if="patient.sexe" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-user" /> Sexe</span
-                >
-                <span class="info-value">{{ patient.sexe }}</span>
-            </div>
-            <div v-if="patient.adresse" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-map-marker" /> Adresse</span
-                >
-                <span class="info-value">{{ patient.adresse }}</span>
-            </div>
-            <div v-if="patient.numCarnet" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-id-card" /> N° carnet</span
-                >
-                <span class="info-value">{{ patient.numCarnet }}</span>
-            </div>
-        </div>
+        </section>
 
-        <div v-else class="profile-section">
-            <p class="section-title">Informations du compte</p>
-            <div class="info-row">
-                <span class="info-label"><i class="pi pi-user" /> Nom</span>
-                <span class="info-value">{{ user.name }}</span>
+        <section v-else class="surface-block">
+            <h2 class="block-title">Informations du compte</h2>
+            <div class="info-list">
+                <div class="info-row">
+                    <span class="info-label"><i class="pi pi-user" /> Nom</span>
+                    <span class="info-value">{{ user.name }}</span>
+                </div>
+                <div class="info-row">
+                    <span class="info-label"><i class="pi pi-envelope" /> Email</span>
+                    <span class="info-value">{{ user.email }}</span>
+                </div>
             </div>
-            <div class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-envelope" /> Email</span
-                >
-                <span class="info-value">{{ user.email }}</span>
+        </section>
+
+        <section v-if="assurance" class="surface-block">
+            <h2 class="block-title">Couverture assurance</h2>
+            <div class="info-list">
+                <div class="info-row">
+                    <span class="info-label"><i class="pi pi-building" /> Assurance</span>
+                    <span class="info-value">{{ assurance.nom }}</span>
+                </div>
+                <div v-if="assurance.code" class="info-row">
+                    <span class="info-label"><i class="pi pi-tag" /> Code</span>
+                    <span class="info-value">{{ assurance.code }}</span>
+                </div>
+                <div v-if="assurance.coverageRate != null" class="info-row">
+                    <span class="info-label"><i class="pi pi-percentage" /> Taux de couverture</span>
+                    <span class="info-value">{{ assurance.coverageRate }}%</span>
+                </div>
+                <template v-if="assurance.formData && Object.keys(assurance.formData).length">
+                    <div v-for="(val, key) in assurance.formData" :key="key" class="info-row">
+                        <span class="info-label">{{ key }}</span>
+                        <span class="info-value">{{ val }}</span>
+                    </div>
+                </template>
             </div>
-        </div>
+        </section>
 
         <ChangePasswordForm />
 
-        <button type="button" class="profile-logout" @click="logout">
-            Se déconnecter
-        </button>
-
-        <!-- Section assurance -->
-        <div v-if="assurance" class="profile-section assurance-section">
-            <p class="section-title">
-                <i
-                    class="pi pi-shield profile-verified-icon"
-                />Couverture assurance
-            </p>
-            <div class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-building" /> Assurance</span
-                >
-                <span class="info-value assurance-badge">{{
-                    assurance.nom
-                }}</span>
-            </div>
-            <div v-if="assurance.code" class="info-row">
-                <span class="info-label"><i class="pi pi-tag" /> Code</span>
-                <span class="info-value">{{ assurance.code }}</span>
-            </div>
-            <div v-if="assurance.coverageRate != null" class="info-row">
-                <span class="info-label"
-                    ><i class="pi pi-percentage" /> Taux de couverture</span
-                >
-                <span class="info-value coverage-rate"
-                    >{{ assurance.coverageRate }}%</span
-                >
-            </div>
-            <!-- Données spécifiques du formulaire assurance -->
-            <template
-                v-if="
-                    assurance.formData &&
-                    Object.keys(assurance.formData).length
-                "
-            >
-                <div
-                    v-for="(val, key) in assurance.formData"
-                    :key="key"
-                    class="info-row"
-                >
-                    <span class="info-label">{{ key }}</span>
-                    <span class="info-value">{{ val }}</span>
-                </div>
-            </template>
-        </div>
+        <button type="button" class="profile-logout" @click="logout">Se déconnecter</button>
     </div>
-
 </template>

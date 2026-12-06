@@ -1,5 +1,8 @@
 <script setup>
 import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
+import AppointmentCard from '@/shared/ui/AppointmentCard.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import { fetchPatientAppointments } from '@/domains/patient-portal/index.js';
@@ -21,10 +24,10 @@ function isUpcoming(item) {
     );
 }
 
-function openRow(event, item) {
-    if (!item.description) return;
-    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
-    expandedId.value = expandedId.value === item.id ? null : item.id;
+function appointmentTone(item) {
+    if (/annul|cancel/i.test(item?.statut || '')) return 'warn';
+    if (isUpcoming(item)) return 'info';
+    return 'neutral';
 }
 
 onMounted(async () => {
@@ -101,11 +104,7 @@ const visibleItems = computed(() =>
 </script>
 
 <template>
-    <section class="space-y-4">
-        <header class="page-head">
-            <h1 class="page-title">Rendez-vous</h1>
-        </header>
-
+    <section class="page-stack">
         <CollectionToolbar
             v-if="!loading && !loadError"
             v-model:search="search"
@@ -120,77 +119,41 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="record-list" aria-hidden="true">
-            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton class="record-skeleton" width="100%" height="3.25rem" border-radius="0" />
-        </div>
+        <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && appointments.length === 0"
-            class="empty-card"
-        >
-            <i class="pi pi-calendar-times empty-icon" />
-            <p class="muted m-0">
-                Aucun rendez-vous pour le moment. L’accueil du cabinet vous contacte pour en fixer un.
-            </p>
-        </div>
+            icon="pi pi-calendar-times"
+            title="Aucun rendez-vous"
+            text="L’accueil du cabinet vous contacte pour en fixer un."
+        />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && visibleItems.length === 0"
-            class="empty-card"
+            icon="pi pi-calendar"
+            :title="filter === 'upcoming' && !search.trim() ? 'Aucun rendez-vous à venir' : 'Aucun résultat'"
+            :text="filter === 'upcoming' && !search.trim() ? '' : 'Aucun élément ne correspond à ces critères.'"
         >
-            <i class="pi pi-calendar empty-icon" />
-            <p class="muted">
-                {{
-                    filter === 'upcoming' && !search.trim()
-                        ? 'Aucun rendez-vous à venir.'
-                        : 'Aucun résultat pour ces critères.'
-                }}
-            </p>
             <Button
                 :label="filter === 'upcoming' && !search.trim() ? 'Voir les rendez-vous passés' : 'Réinitialiser les filtres'"
                 text
                 @click="resetFilters"
             />
-        </div>
-        <div v-else-if="!loadError" class="record-list" role="table">
-            <div class="record-head cols-3" role="row">
-                <span>Date</span>
-                <span>Praticien</span>
-                <span>Statut</span>
-            </div>
-            <article
+        </EmptyState>
+
+        <div v-else-if="!loadError" class="card-list">
+            <AppointmentCard
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="record cols-3"
-                :class="{ 'is-open': expandedId === item.id, 'is-actionable': !!item.description }"
-                role="row"
-                @click="openRow($event, item)"
-            >
-                <div class="cell-lead">
-                    <span class="cell-title">{{ formatDate(item.dateRdv) }}</span>
-                    <span class="cell-sub mobile-only">{{ item?.medecin?.nom || '--' }}</span>
-                </div>
-                <span class="cell-text cell-extra">{{ item?.medecin?.nom || '--' }}</span>
-                <span class="cell-status">
-                    <Tag :value="item.statut || 'Planifié'" severity="info" />
-                    <button
-                        v-if="item.description"
-                        type="button"
-                        class="action-mobile"
-                        :aria-expanded="expandedId === item.id"
-                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Voir le détail'"
-                        @click="expandedId = expandedId === item.id ? null : item.id"
-                    >
-                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                    </button>
-                </span>
-                <p v-if="item.description" class="cell-span cell-note row-more">
-                    {{ item.description }}
-                </p>
-            </article>
+                :date="item.dateRdv"
+                :when-label="formatDate(item.dateRdv)"
+                :doctor="item?.medecin?.nom || ''"
+                :status="item.statut || 'Planifié'"
+                :tone="appointmentTone(item)"
+                :description="item.description || ''"
+                :expanded="expandedId === item.id"
+                @toggle="expandedId = expandedId === item.id ? null : item.id"
+            />
         </div>
     </section>
-
 </template>

@@ -60,6 +60,101 @@ final class MailboxImapConnection extends ImapConnection
         return $uidValidity ?? throw new \RuntimeException('Impossible de lire l’état de la boîte mail.');
     }
 
+    /** Mailbox name exactly as advertised by the server, or null when no Sent folder exists. */
+    public function sentFolder(): ?string
+    {
+        $fallback = [
+            'sent' => 0,
+            'sent items' => 1,
+            'sent messages' => 2,
+            '[gmail]/sent mail' => 3,
+            'envoyés' => 4,
+            'éléments envoyés' => 5,
+            'gesendet' => 6,
+            'inbox.sent' => 7,
+            'inbox/sent' => 8,
+        ];
+        $matches = [];
+        foreach ($this->list('', '*') as $response) {
+            $flags = $response->tokenAt(2);
+            $name = self::value($response->tokenAt(4));
+            if ($name === '') {
+                continue;
+            }
+            if ($flags instanceof ListData) {
+                foreach ($flags->values() as $flag) {
+                    if (is_string($flag) && strcasecmp($flag, '\\Sent') === 0) {
+                        return $name;
+                    }
+                }
+            }
+            $decoded = mb_strtolower(Str::fromImapUtf7($name));
+            if (isset($fallback[$decoded])) {
+                $matches[$fallback[$decoded]] = $name;
+            }
+        }
+        if ($matches === []) {
+            return null;
+        }
+        ksort($matches);
+
+        return $matches[array_key_first($matches)];
+    }
+
+    /**
+     * Appends the reply to Sent unless that Message-ID is already stored there.
+     */
+    public function storeReply(string $folder, string $message, string $messageId): void
+    {
+        $this->select($folder);
+        if ($this->searchHeader('Message-ID', $messageId) !== []) {
+            return;
+        }
+        $this->append($folder, $message, ['\\Seen']);
+    }
+
+    /**
+     * Flags the incoming messages this reply belongs to.
+     *
+     * @param list<string> $messageIds
+     */
+    public function markAnswered(array $messageIds): bool
+    {
+        $this->select('INBOX');
+        $uids = [];
+        foreach ($messageIds as $id) {
+            foreach ($this->searchHeader('Message-ID', $id) as $uid) {
+                $uids[$uid] = $uid;
+            }
+        }
+        if ($uids === []) {
+            return false;
+        }
+        $found = array_values($uids);
+        sort($found, SORT_NUMERIC);
+        $this->store(['\\Answered'], $found);
+
+        return true;
+    }
+
+    /** @return list<int> */
+    public function searchHeader(string $field, string $value): array
+    {
+        if ($field === '' || $value === '' || preg_match('/[\x00-\x1f\x7f]/', $field.$value)) {
+            return [];
+        }
+        $response = $this->search(['HEADER', $field, Str::literal($value)]);
+        $uids = [];
+        foreach ($response->data() as $token) {
+            $uid = self::positiveInt($token);
+            if ($uid !== null) {
+                $uids[] = $uid;
+            }
+        }
+
+        return $uids;
+    }
+
     /** @return list<int> */
     public function searchAfter(int $lastUid, string $subject): array
     {

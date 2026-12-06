@@ -1,5 +1,8 @@
 <script setup>
 import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
+import StatusBadge from '@/shared/ui/StatusBadge.vue';
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import {
@@ -76,7 +79,7 @@ function needsReview(item) {
 }
 
 function openRow(event, item) {
-    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
+    if (event.target.closest('button, a, textarea, input, select, label, .item-more-panel')) return;
     toggleDetail(item.id);
 }
 
@@ -216,15 +219,10 @@ const visibleItems = computed(() =>
 </script>
 
 <template>
-    <section class="space-y-4">
-        <header class="page-head">
-            <h1 class="page-title">Consultations</h1>
-            <Tag
-                v-if="!loading && closedWithoutFeedback.length > 0"
-                :value="`${closedWithoutFeedback.length} avis en attente`"
-                severity="warn"
-            />
-        </header>
+    <section class="page-stack">
+        <p v-if="!loading && closedWithoutFeedback.length > 0" class="pending-note">
+            {{ closedWithoutFeedback.length }} avis en attente
+        </p>
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -240,28 +238,21 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="record-list" aria-hidden="true">
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-        </div>
+        <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && consultations.length === 0"
-            class="empty-card"
-        >
-            <i class="pi pi-file-edit empty-icon" />
-            <p class="muted m-0">
-                Aucune consultation disponible pour le moment.
-            </p>
-        </div>
+            icon="pi pi-file-edit"
+            title="Aucune consultation"
+            text="Aucune consultation disponible pour le moment."
+        />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && visibleItems.length === 0"
-            class="empty-card"
+            icon="pi pi-search"
+            title="Aucun résultat"
+            text="Aucun élément ne correspond à ces critères."
         >
-            <i class="pi pi-search empty-icon" />
-            <p class="muted">Aucun résultat pour ces critères.</p>
             <Button
                 label="Réinitialiser les filtres"
                 text
@@ -270,155 +261,72 @@ const visibleItems = computed(() =>
                     filter = 'all';
                 "
             />
-        </div>
-        <div v-else-if="!loadError" class="record-list" role="table">
-            <div class="record-head cols-consult" role="row">
-                <span>Consultation</span>
-                <span>Date</span>
-                <span>Praticien</span>
-                <span>Statut</span>
-                <span></span>
-            </div>
+        </EmptyState>
+
+        <div v-else-if="!loadError" class="card-list">
             <article
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="record cols-consult"
-                :class="{ 'is-open': expandedId === item.id, 'is-actionable': true }"
-                role="row"
+                class="item-card is-actionable"
+                :class="{ 'is-open': expandedId === item.id }"
                 @click="openRow($event, item)"
             >
-                <div class="cell-lead">
-                    <span class="cell-title">{{ item.type || 'Consultation' }}</span>
-                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || 'Praticien à confirmer' }}</span>
-                    <span v-if="needsReview(item)" class="review-cue">Avis à donner</span>
-                </div>
-                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
-                <span class="cell-text cell-extra">{{ item?.medecin?.nom || 'Praticien à confirmer' }}</span>
-                <span class="cell-status">
-                    <Tag
-                        :value="statusLabel(item.statut)"
-                        :severity="Number(item.statut || 0) === 1 ? 'success' : 'info'"
+                <div class="item-card-main">
+                    <span class="item-icon" aria-hidden="true"><i class="pi pi-file-edit" /></span>
+                    <div class="item-copy">
+                        <p class="item-title">{{ item.type || 'Consultation' }}</p>
+                        <p class="item-meta">{{ formatDate(item.date) }} · {{ item?.medecin?.nom || 'Praticien à confirmer' }}</p>
+                        <p v-if="needsReview(item)" class="review-cue">Avis à donner</p>
+                    </div>
+                    <StatusBadge
+                        class="item-badge"
+                        :label="statusLabel(item.statut)"
+                        :tone="Number(item.statut || 0) === 1 ? 'success' : 'info'"
                     />
-                    <button
-                        type="button"
-                        class="action-mobile"
-                        :aria-expanded="expandedId === item.id"
-                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Options'"
-                        @click="toggleDetail(item.id)"
-                    >
-                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                    </button>
-                </span>
-                <span class="cell-actions">
-                    <button
-                        type="button"
-                        class="action-desktop"
-                        :aria-expanded="expandedId === item.id"
-                        @click="toggleDetail(item.id)"
-                    >
-                        {{ expandedId === item.id ? 'Masquer' : 'Actes' }}
-                    </button>
-                </span>
+                </div>
 
-                    <p
-                        v-if="item.noteSeance"
-                        class="cell-span cell-note row-more"
-                    >
-                        {{ item.noteSeance }}
-                    </p>
-
-                    <div v-if="expandedId === item.id" class="cell-span actes-detail">
-                        <div
-                            v-if="loadingDetail[item.id]"
-                            class="actes-loading"
-                        >
-                            <i class="pi pi-spin pi-spinner" />
-                            Chargement...
-                        </div>
-                        <Message
-                            v-else-if="detailErrors[item.id]"
-                            severity="error"
-                            :closable="false"
-                            >{{ detailErrors[item.id] }}</Message
-                        >
-                        <template v-else-if="detailById[item.id]">
-                            <div
-                                v-if="
-                                    detailById[item.id].actes?.length === 0
-                                "
-                                class="actes-empty"
-                            >
-                                Aucun acte enregistré pour cette
-                                consultation.
-                            </div>
-                            <div v-else>
-                                <div class="acte-row acte-header">
-                                    <span>Acte</span><span>Dent</span
-                                    ><span class="text-right">Qté</span
-                                    ><span class="text-right">Prix</span
-                                    ><span class="text-right">Total</span>
-                                </div>
-                                <div
-                                    v-for="(acte, idx) in detailById[
-                                        item.id
-                                    ].actes"
-                                    :key="idx"
-                                    class="acte-row"
-                                >
-                                    <span class="acte-type">{{
-                                        acte.type || acte.description || '-'
-                                    }}</span>
-                                    <span class="muted line-dent">{{
-                                        acte.dent || '-'
-                                    }}</span>
-                                    <span class="text-right line-qty">{{
-                                        acte.quantite
-                                    }}</span>
-                                    <span class="text-right muted line-unit">{{
-                                        formatPrice(acte.prix)
-                                    }}</span>
-                                    <span class="text-right acte-total">{{
-                                        formatPrice(acte.total)
-                                    }}</span>
-                                </div>
-                                <div class="actes-total-row">
-                                    <span>Total actes</span>
-                                    <span class="actes-total-val">{{
-                                        formatPrice(
-                                            detailById[item.id].totalActes,
-                                        )
-                                    }}</span>
+                <div v-if="expandedId === item.id" class="item-more-panel">
+                    <p v-if="item.noteSeance" class="item-note">{{ item.noteSeance }}</p>
+                    <div v-if="loadingDetail[item.id]" class="skel-copy">
+                        <Skeleton width="80%" height="0.8rem" />
+                        <Skeleton width="55%" height="0.8rem" />
+                    </div>
+                    <Message v-else-if="detailErrors[item.id]" severity="error" :closable="false">{{ detailErrors[item.id] }}</Message>
+                    <template v-else-if="detailById[item.id]">
+                        <p v-if="detailById[item.id].actes?.length === 0" class="detail-empty">
+                            Aucun acte enregistré pour cette consultation.
+                        </p>
+                        <template v-else>
+                            <ul class="line-list">
+                                <li v-for="(acte, idx) in detailById[item.id].actes" :key="idx" class="line-item">
+                                    <span class="line-name">{{ acte.type || acte.description || 'Acte' }}</span>
+                                    <span class="line-meta">
+                                        <template v-if="acte.dent">Dent {{ acte.dent }} · </template>{{ acte.quantite }} × {{ formatPrice(acte.prix) }}
+                                    </span>
+                                    <span class="line-total num">{{ formatPrice(acte.total) }}</span>
+                                </li>
+                            </ul>
+                            <div class="totals">
+                                <div class="total-row">
+                                    <span>Total des actes</span>
+                                    <span class="num">{{ formatPrice(detailById[item.id].totalActes) }}</span>
                                 </div>
                             </div>
                         </template>
-                    </div>
+                    </template>
 
-                    <div
-                        v-if="Number(item.statut || 0) === 1"
-                        class="cell-span feedback-zone row-more"
-                    >
+                    <div v-if="Number(item.statut || 0) === 1" class="feedback-zone">
                         <Message
                             v-if="appreciationByConsultation[item.id]"
                             severity="success"
                             :closable="false"
                             size="small"
                         >
-                            Merci, votre appréciation a bien été
-                            enregistrée.
+                            Merci, votre appréciation a bien été enregistrée.
                         </Message>
-
                         <div v-else class="feedback-form">
-                            <Message
-                                v-if="feedbackErrors[item.id]"
-                                severity="error"
-                                :closable="false"
-                                >{{ feedbackErrors[item.id] }}</Message
-                            >
-                            <p
-                                class="text-sm font-semibold m-0 feedback-prompt"
-                            >
-                                Donnez votre avis sur cette consultation
-                            </p>
+                            <Message v-if="feedbackErrors[item.id]" severity="error" :closable="false">{{ feedbackErrors[item.id] }}</Message>
+                            <p class="feedback-prompt">Donnez votre avis sur cette consultation</p>
                             <div class="stars-row">
                                 <button
                                     v-for="star in 5"
@@ -426,20 +334,16 @@ const visibleItems = computed(() =>
                                     type="button"
                                     class="star-btn"
                                     :aria-label="`${star} sur 5`"
-                                    :aria-pressed="
-                                        star <= ensureForm(item.id).rating
-                                    "
-                                    :class="{
-                                        active:
-                                            star <=
-                                            ensureForm(item.id).rating,
-                                    }"
+                                    :aria-pressed="star <= ensureForm(item.id).rating"
+                                    :class="{ active: star <= ensureForm(item.id).rating }"
                                     @click="setRating(item.id, star)"
                                 >
                                     <i class="pi pi-star-fill" />
                                 </button>
                             </div>
+                            <label class="field-label" :for="`review-${item.id}`">Votre avis</label>
                             <textarea
+                                :id="`review-${item.id}`"
                                 v-model="ensureForm(item.id).comment"
                                 rows="3"
                                 class="feedback-textarea"
@@ -448,15 +352,23 @@ const visibleItems = computed(() =>
                             <Button
                                 label="Envoyer mon avis"
                                 icon="pi pi-send"
-                                size="small"
                                 :loading="submitting[item.id] === true"
                                 :disabled="!ensureForm(item.id).comment"
                                 @click="sendAppreciation(item.id)"
                             />
                         </div>
                     </div>
+                </div>
+
+                <button
+                    type="button"
+                    class="item-toggle"
+                    :aria-expanded="expandedId === item.id"
+                    @click="toggleDetail(item.id)"
+                >
+                    {{ expandedId === item.id ? 'Masquer' : 'Détail' }}
+                </button>
             </article>
         </div>
     </section>
-
 </template>

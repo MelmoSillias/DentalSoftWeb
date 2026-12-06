@@ -1,6 +1,6 @@
 <script setup>
 import cabinetConfig from '@/cabinetConfig.js';
-defineProps({ light: Boolean });
+defineProps({ light: Boolean, compact: Boolean });
 </script>
 <template>
     <span class="brand-lockup" :class="{ 'brand-light': light }">
@@ -11,6 +11,6 @@ defineProps({ light: Boolean });
                 <path d="M15 15c3 2 7 2 10 0" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
         </span>
-        <span class="brand-copy"><strong>{{ cabinetConfig.brandName || cabinetConfig.displayName }}</strong><small>MON ESPACE PATIENT</small></span>
+        <span class="brand-copy"><strong>{{ cabinetConfig.brandName || cabinetConfig.displayName }}</strong><small v-if="!compact">MON ESPACE PATIENT</small></span>
     </span>
 </template>

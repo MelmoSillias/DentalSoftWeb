@@ -21,19 +21,19 @@ async function submit() {
 </script>
 
 <template>
-    <form class="profile-section" @submit.prevent="submit">
-        <p class="section-title">Changer mon mot de passe</p>
+    <form class="surface-block password-form" @submit.prevent="submit">
+        <h2 class="block-title">Changer mon mot de passe</h2>
         <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
-        <div class="info-row">
-            <label for="current-password">Mot de passe actuel</label>
+        <div class="field-block">
+            <label class="field-label" for="current-password">Mot de passe actuel</label>
             <InputText id="current-password" v-model="form.oldPassword" type="password" autocomplete="current-password" required :disabled="loading" />
         </div>
-        <div class="info-row">
-            <label for="new-password">Nouveau mot de passe</label>
+        <div class="field-block">
+            <label class="field-label" for="new-password">Nouveau mot de passe</label>
             <InputText id="new-password" v-model="form.newPassword" type="password" autocomplete="new-password" required :disabled="loading" />
         </div>
-        <div class="info-row">
-            <label for="confirm-password">Confirmer le mot de passe</label>
+        <div class="field-block">
+            <label class="field-label" for="confirm-password">Confirmer le mot de passe</label>
             <InputText id="confirm-password" v-model="form.confirmation" type="password" autocomplete="new-password" required :disabled="loading" />
         </div>
         <p class="muted">Cette modification déconnecte vos sessions existantes.</p>

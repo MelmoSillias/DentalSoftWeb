@@ -54,6 +54,64 @@ final class MailboxImapConnectionTest extends TestCase
         }
     }
 
+    public function testReplyIsStoredInSentAndTheIncomingMessageIsMarkedAnswered(): void
+    {
+        $stream = (new FakeStream())->feed([
+            '* OK IMAP ready',
+            '* LIST (\HasNoChildren) "/" "INBOX"',
+            '* LIST (\HasNoChildren \Sent) "/" "Sent"',
+            'TAG1 OK list completed',
+            'TAG2 OK [READ-WRITE] Sent selected',
+            '* SEARCH',
+            'TAG3 OK search completed',
+            '+ Ready',
+            'TAG4 OK append completed',
+            'TAG5 OK [READ-WRITE] INBOX selected',
+            '* SEARCH 32',
+            'TAG6 OK search completed',
+            'TAG7 OK store completed',
+        ]);
+        $imap = new MailboxImapConnection($stream);
+        $message = "Date: Sun, 06 Dec 2026 21:00:00 +0000\r\nFrom: contact@example.org\r\nIn-Reply-To: <msg@example.org>\r\n\r\nBonjour\r\n";
+        try {
+            $imap->connect('imap.example.org', 993, ['encryption' => 'tls']);
+            self::assertSame('Sent', $imap->sentFolder());
+            $imap->storeReply('Sent', $message, '<new@example.org>');
+            self::assertTrue($imap->markAnswered(['<msg@example.org>']));
+            $stream->assertWritten('TAG1 LIST "" "*"');
+            $stream->assertWritten('TAG2 SELECT "Sent"');
+            $stream->assertWritten('TAG3 UID SEARCH HEADER Message-ID "<new@example.org>"');
+            $stream->assertWritten('APPEND "Sent" (\Seen)');
+            $stream->assertWritten('In-Reply-To: <msg@example.org>');
+            $stream->assertWritten('TAG6 UID SEARCH HEADER Message-ID "<msg@example.org>"');
+            $stream->assertWritten('TAG7 UID STORE 32 +FLAGS.SILENT (\Answered)');
+        } finally {
+            $imap->disconnect();
+        }
+    }
+
+    public function testExistingSentCopyIsNotAppendedAgain(): void
+    {
+        $stream = (new FakeStream())->feed([
+            '* OK IMAP ready',
+            '* LIST (\HasNoChildren) "/" "Sent"',
+            '* LIST (\Sent) "/" "INBOX.Sent"',
+            'TAG1 OK list completed',
+            'TAG2 OK [READ-WRITE] selected',
+            '* SEARCH 9',
+            'TAG3 OK search completed',
+        ]);
+        $imap = new MailboxImapConnection($stream);
+        try {
+            $imap->connect('imap.example.org', 993, ['encryption' => 'tls']);
+            self::assertSame('INBOX.Sent', $imap->sentFolder());
+            $imap->storeReply('INBOX.Sent', "From: contact@example.org\r\n\r\nBonjour\r\n", '<new@example.org>');
+            $stream->assertNotWritten('APPEND');
+        } finally {
+            $imap->disconnect();
+        }
+    }
+
     public function testRejectsExcessivelyNestedProtocolData(): void
     {
         $stream = (new FakeStream())->feed(['* OK ready', '* STATUS INBOX '.str_repeat('(', 65).'1'.str_repeat(')', 65), 'TAG1 OK']);

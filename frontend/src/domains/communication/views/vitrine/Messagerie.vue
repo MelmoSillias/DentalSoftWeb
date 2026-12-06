@@ -150,8 +150,10 @@ function phoneFrom(message) {
 }
 function deliveryLabel(entry) {
     if (entry.delivery?.status === 'queued') return 'En file d’envoi';
-    if (entry.delivery?.status === 'accepted') return 'Accepté par le transport';
-    return '';
+    if (entry.delivery?.status !== 'accepted') return '';
+    if (entry.delivery.mailboxCopy === false) return 'Envoyé, copie absente de la boîte';
+    if (entry.delivery.answered === false) return 'Envoyé, non rattaché au message reçu';
+    return 'Envoyé';
 }
 function replace(item) {
     items.value = items.value.map((m) => (m.id === item.id ? item : m));
@@ -237,9 +239,14 @@ async function send() {
     const sms = payload.channel === 'sms';
     await run(
         async () => {
-            replace(await replyToMessage(id, payload));
+            const updated = await replyToMessage(id, payload);
+            const warning = updated.warning;
+            delete updated.warning;
+            replace(updated);
             if (selectedId.value === id) reply.value = '';
-            toast.add({ severity: 'success', summary: sms ? 'SMS mis en file' : 'Email envoyé', life: 4000 });
+            toast.add(warning
+                ? { severity: 'warn', summary: 'Email envoyé', detail: warning, life: 8000 }
+                : { severity: 'success', summary: sms ? 'SMS mis en file' : 'Email envoyé', life: 4000 });
         },
         () => toast.add({ severity: 'error', summary: sms ? 'SMS non envoyé' : 'Email non envoyé', life: 4000 })
     );

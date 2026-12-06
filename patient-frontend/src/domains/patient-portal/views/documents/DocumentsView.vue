@@ -1,5 +1,9 @@
 <script setup>
 import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
+import InvoiceCard from '@/shared/ui/InvoiceCard.vue';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
+import SummaryCard from '@/shared/ui/SummaryCard.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import {
@@ -45,9 +49,10 @@ function formatDate(value) {
     return formatWhen(value, { withTime: false }) || 'Date à confirmer';
 }
 
-function openRow(event, item) {
-    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
-    toggleDetail(item.id);
+function documentMeta(item) {
+    const date = formatDate(item.date);
+    if (item?.statut === 'reglee') return date;
+    return `${date} · Reste ${formatMoney(item.reste)}`;
 }
 
 onMounted(async () => {
@@ -114,15 +119,14 @@ const visibleItems = computed(() =>
 </script>
 
 <template>
-    <section class="space-y-4">
-        <header class="page-head">
-            <h1 class="page-title">Documents</h1>
-            <div v-if="loading || amountDue > 0" class="page-summary">
-                <small>Reste à payer</small>
-                <Skeleton v-if="loading" width="8rem" height="1.25rem" />
-                <span v-else class="num">{{ formatMoney(amountDue) }}</span>
-            </div>
-        </header>
+    <section class="page-stack">
+        <SummaryCard
+            v-if="!loading && !loadError && amountDue > 0"
+            label="Reste à payer"
+            :value="formatMoney(amountDue)"
+            hint="Sur l’ensemble de vos factures."
+            tone="orange"
+        />
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -138,25 +142,21 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="record-list" aria-hidden="true">
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-        </div>
+        <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && documents.length === 0"
-            class="empty-card"
-        >
-            <i class="pi pi-file empty-icon" />
-            <p class="muted m-0">Aucun document trouvé.</p>
-        </div>
+            icon="pi pi-file"
+            title="Aucun document"
+            text="Aucun document trouvé."
+        />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && visibleItems.length === 0"
-            class="empty-card"
+            icon="pi pi-search"
+            title="Aucun résultat"
+            text="Aucun élément ne correspond à ces critères."
         >
-            <i class="pi pi-search empty-icon" />
-            <p class="muted">Aucun résultat pour ces critères.</p>
             <Button
                 label="Réinitialiser les filtres"
                 text
@@ -165,171 +165,54 @@ const visibleItems = computed(() =>
                     filter = 'all';
                 "
             />
-        </div>
-        <div v-else-if="!loadError" class="record-list" role="table">
-            <div class="record-head cols-doc" role="row">
-                <span>Document</span>
-                <span>Date</span>
-                <span class="cell-num">Montant</span>
-                <span class="cell-num">Reste</span>
-                <span>Statut</span>
-                <span></span>
-            </div>
-            <article
+        </EmptyState>
+
+        <div v-else-if="!loadError" class="card-list">
+            <InvoiceCard
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="record cols-doc"
-                :class="{ 'is-open': expandedId === item.id, 'is-actionable': true }"
-                role="row"
-                @click="openRow($event, item)"
+                :title="`Facture #${item.id}`"
+                :meta="documentMeta(item)"
+                :amount="formatMoney(item.montant)"
+                :status="item.statut === 'reglee' ? 'Réglée' : 'Ouverte'"
+                :tone="item.statut === 'reglee' ? 'success' : 'warn'"
+                :expanded="expandedId === item.id"
+                @toggle="toggleDetail(item.id)"
             >
-                <div class="cell-lead">
-                    <span class="cell-title">Facture #{{ item.id }}</span>
-                    <span class="cell-sub mobile-only num">{{ formatDate(item.date) }} · {{ formatMoney(item.montant) }}</span>
+                <div v-if="loadingDetail[item.id]" class="skel-copy">
+                    <Skeleton width="78%" height="0.8rem" />
+                    <Skeleton width="48%" height="0.8rem" />
                 </div>
-                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
-                <span class="cell-num cell-extra">{{ formatMoney(item.montant) }}</span>
-                <span class="cell-num cell-extra">{{ formatMoney(item.reste) }}</span>
-                <span class="cell-status">
-                    <Tag
-                        :value="item.statut === 'reglee' ? 'Réglée' : 'Ouverte'"
-                        :severity="item.statut === 'reglee' ? 'success' : 'warn'"
-                    />
-                    <button
-                        type="button"
-                        class="action-mobile"
-                        :aria-expanded="expandedId === item.id"
-                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Options'"
-                        @click="toggleDetail(item.id)"
-                    >
-                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                    </button>
-                </span>
-                <span class="cell-actions">
-                    <button
-                        type="button"
-                        class="action-desktop"
-                        :aria-expanded="expandedId === item.id"
-                        @click="toggleDetail(item.id)"
-                    >
-                        {{ expandedId === item.id ? 'Masquer' : 'Détail' }}
-                    </button>
-                </span>
-
-                    <div v-if="expandedId === item.id" class="cell-span doc-detail">
-                        <div
-                            v-if="loadingDetail[item.id]"
-                            class="detail-loading"
-                        >
-                            <i class="pi pi-spin pi-spinner" />
-                            Chargement...
+                <Message v-else-if="detailErrors[item.id]" severity="error" :closable="false">{{ detailErrors[item.id] }}</Message>
+                <template v-else-if="detailById[item.id]">
+                    <p v-if="!detailById[item.id].lignes?.length" class="detail-empty">Aucune ligne disponible.</p>
+                    <template v-else>
+                        <ul class="line-list">
+                            <li v-for="(ligne, idx) in detailById[item.id].lignes" :key="idx" class="line-item">
+                                <span class="line-name">{{ ligne.designation || ligne.type || 'Acte' }}</span>
+                                <span class="line-meta">
+                                    <template v-if="ligne.dent">Dent {{ ligne.dent }} · </template>{{ ligne.quantite || ligne.qte }} × {{ formatPrice(ligne.prix || ligne.montant) }}
+                                </span>
+                                <span class="line-total num">{{ formatPrice(ligne.total) }}</span>
+                            </li>
+                        </ul>
+                        <div class="totals">
+                            <div class="total-row">
+                                <span>Montant total</span>
+                                <span class="num">{{ formatPrice(detailById[item.id].montantTotal) }}</span>
+                            </div>
+                            <div v-if="Number(detailById[item.id].restePatient) > 0" class="total-row">
+                                <span>Reste à payer</span>
+                                <span class="num total-due">{{ formatPrice(detailById[item.id].restePatient) }}</span>
+                            </div>
+                            <div v-if="Number(detailById[item.id].patientPaid) > 0" class="total-row">
+                                <span>Déjà payé</span>
+                                <span class="num total-paid">{{ formatPrice(detailById[item.id].patientPaid) }}</span>
+                            </div>
                         </div>
-                        <Message
-                            v-else-if="detailErrors[item.id]"
-                            severity="error"
-                            :closable="false"
-                            >{{ detailErrors[item.id] }}</Message
-                        >
-                        <template v-else-if="detailById[item.id]">
-                            <div
-                                v-if="!detailById[item.id].lignes?.length"
-                                class="detail-empty"
-                            >
-                                Aucune ligne disponible.
-                            </div>
-                            <div v-else>
-                                <div class="ligne-row ligne-header">
-                                    <span>Acte</span><span>Dent</span
-                                    ><span class="text-right">Qté</span
-                                    ><span class="text-right">P.U.</span
-                                    ><span class="text-right">Total</span>
-                                </div>
-                                <div
-                                    v-for="(ligne, idx) in detailById[
-                                        item.id
-                                    ].lignes"
-                                    :key="idx"
-                                    class="ligne-row"
-                                >
-                                    <span class="ligne-type">{{
-                                        ligne.designation ||
-                                        ligne.type ||
-                                        '-'
-                                    }}</span>
-                                    <span class="muted line-dent">{{
-                                        ligne.dent || '-'
-                                    }}</span>
-                                    <span class="text-right line-qty">{{
-                                        ligne.quantite || ligne.qte
-                                    }}</span>
-                                    <span class="text-right muted line-unit">{{
-                                        formatPrice(
-                                            ligne.prix || ligne.montant,
-                                        )
-                                    }}</span>
-                                    <span class="text-right ligne-total">{{
-                                        formatPrice(ligne.total)
-                                    }}</span>
-                                </div>
-                                <div class="doc-totals">
-                                    <div class="total-row">
-                                        <span>Montant total</span>
-                                        <span
-                                            class="total-chip total-green"
-                                            >{{
-                                                formatPrice(
-                                                    detailById[item.id]
-                                                        .montantTotal,
-                                                )
-                                            }}</span
-                                        >
-                                    </div>
-                                    <div
-                                        v-if="
-                                            Number(
-                                                detailById[item.id]
-                                                    .restePatient,
-                                            ) > 0
-                                        "
-                                        class="total-row"
-                                    >
-                                        <span>Reste à payer</span>
-                                        <span
-                                            class="total-chip total-orange"
-                                            >{{
-                                                formatPrice(
-                                                    detailById[item.id]
-                                                        .restePatient,
-                                                )
-                                            }}</span
-                                        >
-                                    </div>
-                                    <div
-                                        v-if="
-                                            Number(
-                                                detailById[item.id]
-                                                    .patientPaid,
-                                            ) > 0
-                                        "
-                                        class="total-row"
-                                    >
-                                        <span>Déjà payé</span>
-                                        <span
-                                            class="total-chip total-blue"
-                                            >{{
-                                                formatPrice(
-                                                    detailById[item.id]
-                                                        .patientPaid,
-                                                )
-                                            }}</span
-                                        >
-                                    </div>
-                                </div>
-                            </div>
-                        </template>
-                    </div>
-            </article>
+                    </template>
+                </template>
+            </InvoiceCard>
         </div>
     </section>
-
 </template>

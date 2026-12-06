@@ -1,5 +1,9 @@
 <script setup>
 import CollectionToolbar from '@/shared/ui/CollectionToolbar.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
+import InvoiceCard from '@/shared/ui/InvoiceCard.vue';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
+import SummaryCard from '@/shared/ui/SummaryCard.vue';
 import { computed, onMounted, ref } from 'vue';
 import { useAuthStore } from '@/domains/auth/index.js';
 import { fetchPatientPayments } from '@/domains/patient-portal/index.js';
@@ -18,12 +22,6 @@ const pendingAmount = computed(() =>
 
 function formatDate(value) {
     return formatWhen(value) || 'Date à confirmer';
-}
-
-function openRow(event, item) {
-    if (!item.description) return;
-    if (event.target.closest('button, a, textarea, input, select, label, .cell-span')) return;
-    expandedId.value = expandedId.value === item.id ? null : item.id;
 }
 
 onMounted(async () => {
@@ -87,15 +85,14 @@ const visibleItems = computed(() =>
 </script>
 
 <template>
-    <section class="space-y-4">
-        <header class="page-head">
-            <h1 class="page-title">Paiements</h1>
-            <div v-if="loading || pendingAmount > 0" class="page-summary">
-                <small>En attente de validation</small>
-                <Skeleton v-if="loading" width="8rem" height="1.25rem" />
-                <span v-else class="num">{{ formatMoney(pendingAmount) }}</span>
-            </div>
-        </header>
+    <section class="page-stack">
+        <SummaryCard
+            v-if="!loading && !loadError && pendingAmount > 0"
+            label="En attente de validation"
+            :value="formatMoney(pendingAmount)"
+            hint="Montants pas encore validés par le cabinet."
+            tone="orange"
+        />
 
         <CollectionToolbar
             v-if="!loading && !loadError"
@@ -111,25 +108,21 @@ const visibleItems = computed(() =>
                 Réessayer
             </button></Message
         >
-        <div v-if="loading" class="record-list" aria-hidden="true">
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-            <Skeleton width="100%" height="3.25rem" border-radius="0" />
-        </div>
+        <LoadingSkeleton v-if="loading" :rows="3" />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && payments.length === 0"
-            class="empty-card"
-        >
-            <i class="pi pi-credit-card empty-icon" />
-            <p class="muted m-0">Aucun paiement enregistré.</p>
-        </div>
+            icon="pi pi-wallet"
+            title="Aucun paiement"
+            text="Aucun paiement enregistré."
+        />
 
-        <div
+        <EmptyState
             v-else-if="!loadError && visibleItems.length === 0"
-            class="empty-card"
+            icon="pi pi-search"
+            title="Aucun résultat"
+            text="Aucun élément ne correspond à ces critères."
         >
-            <i class="pi pi-search empty-icon" />
-            <p class="muted">Aucun résultat pour ces critères.</p>
             <Button
                 label="Réinitialiser les filtres"
                 text
@@ -138,47 +131,25 @@ const visibleItems = computed(() =>
                     filter = 'all';
                 "
             />
-        </div>
-        <div v-else-if="!loadError" class="record-list" role="table">
-            <div class="record-head cols-pay" role="row">
-                <span>Montant</span>
-                <span>Date</span>
-                <span>Mode</span>
-                <span>Statut</span>
-            </div>
-            <article
+        </EmptyState>
+
+        <div v-else-if="!loadError" class="card-list">
+            <InvoiceCard
                 v-for="item in visibleItems"
                 :key="item.id"
-                class="record cols-pay"
-                :class="{ 'is-open': expandedId === item.id, 'is-actionable': !!item.description }"
-                role="row"
-                @click="openRow($event, item)"
+                icon="pi pi-wallet"
+                icon-tone="orange"
+                numeric
+                :title="formatMoney(item?.montant)"
+                :meta="`${formatDate(item.date)} · ${item.modePaiement || 'Mode non renseigné'}`"
+                :status="item.validationStatus || 'En attente'"
+                :tone="item.validated ? 'success' : 'warn'"
+                :expandable="!!item.description"
+                :expanded="expandedId === item.id"
+                @toggle="expandedId = expandedId === item.id ? null : item.id"
             >
-                <div class="cell-lead">
-                    <span class="cell-title num">{{ formatMoney(item?.montant) }}</span>
-                    <span class="cell-sub mobile-only">{{ formatDate(item.date) }}</span>
-                </div>
-                <span class="cell-text cell-extra">{{ formatDate(item.date) }}</span>
-                <span class="cell-text cell-extra">{{ item.modePaiement || 'Mode non renseigné' }}</span>
-                <span class="cell-status">
-                    <Tag
-                        :value="item.validationStatus || 'En attente'"
-                        :severity="item.validated ? 'success' : 'warn'"
-                    />
-                    <button
-                        v-if="item.description"
-                        type="button"
-                        class="action-mobile"
-                        :aria-expanded="expandedId === item.id"
-                        :aria-label="expandedId === item.id ? 'Masquer le détail' : 'Voir le détail'"
-                        @click="expandedId = expandedId === item.id ? null : item.id"
-                    >
-                        <i class="pi pi-ellipsis-h" aria-hidden="true" />
-                    </button>
-                </span>
-                <p v-if="item.description" class="cell-span cell-note row-more">{{ item.description }}</p>
-            </article>
+                <p class="item-note">{{ item.description }}</p>
+            </InvoiceCard>
         </div>
     </section>
-
 </template>

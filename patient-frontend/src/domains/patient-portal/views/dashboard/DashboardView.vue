@@ -9,6 +9,10 @@ import {
     fetchPatientDocuments,
 } from '@/domains/patient-portal/index.js';
 import { formatMoney, formatWhen } from '@/shared/lib/patientFormat.js';
+import AppointmentCard from '@/shared/ui/AppointmentCard.vue';
+import EmptyState from '@/shared/ui/EmptyState.vue';
+import LoadingSkeleton from '@/shared/ui/LoadingSkeleton.vue';
+import NotificationItem from '@/shared/ui/NotificationItem.vue';
 
 const authStore = useAuthStore();
 const appointments = ref([]);
@@ -19,11 +23,7 @@ const reviewsLoaded = ref(false);
 const loadError = ref('');
 const sectionErrors = ref({ appointments: '' });
 const isLoading = ref(true);
-
-const firstName = computed(() => {
-    const name = String(authStore.user?.name || '').trim();
-    return name ? name.split(' ')[0] : '';
-});
+const nextOpen = ref(false);
 
 function isUpcoming(item) {
     return (
@@ -31,6 +31,12 @@ function isUpcoming(item) {
         new Date(item.dateRdv).getTime() >= Date.now() &&
         !/annul|cancel/i.test(item.statut || '')
     );
+}
+
+function appointmentTone(item) {
+    if (/annul|cancel/i.test(item?.statut || '')) return 'warn';
+    if (isUpcoming(item)) return 'info';
+    return 'neutral';
 }
 
 const nextAppointment = computed(() =>
@@ -68,10 +74,6 @@ const pendingReviews = computed(() => {
             Number(item?.statut || 0) === 1 && !reviewedIds.value.has(item.id),
     ).length;
 });
-
-const greeting = computed(() =>
-    firstName.value ? `Bonjour, ${firstName.value}` : 'Bonjour',
-);
 
 onMounted(async () => {
     authStore.hydrate();
@@ -132,93 +134,91 @@ onMounted(async () => {
     isLoading.value = false;
 });
 </script>
+
 <template>
-    <section class="dashboard-stack">
-        <header class="page-head">
-            <h1 class="page-title">{{ greeting }}</h1>
-        </header>
-        <Message v-if="loadError" severity="warn" :closable="false">{{
-            loadError
-        }}</Message>
-
-        <div v-if="isLoading" class="task-list" aria-hidden="true">
-            <div class="task">
-                <div class="task-skel">
-                    <Skeleton width="40%" height="0.75rem" />
-                    <Skeleton width="70%" height="1.1rem" />
+    <section class="page-stack">
+        <Message v-if="loadError" severity="warn" :closable="false">{{ loadError }}</Message>
+        <LoadingSkeleton v-if="isLoading" :rows="3" />
+        <template v-else>
+            <div class="home-layout">
+                <div class="home-appt">
+                    <Message
+                        v-if="sectionErrors.appointments"
+                        severity="warn"
+                        :closable="false"
+                    >{{ sectionErrors.appointments }}</Message>
+                    <AppointmentCard
+                        v-else-if="nextAppointment"
+                        featured
+                        kicker="Prochain rendez-vous"
+                        :date="nextAppointment.dateRdv"
+                        :when-label="formatWhen(nextAppointment.dateRdv)"
+                        :doctor="nextAppointment.medecin?.nom || ''"
+                        :status="nextAppointment.statut || 'Planifié'"
+                        :tone="appointmentTone(nextAppointment)"
+                        :description="nextAppointment.description || ''"
+                        :expanded="nextOpen"
+                        @toggle="nextOpen = !nextOpen"
+                    >
+                        <template #extra>
+                            <RouterLink to="/rendez-vous">Voir les rendez-vous</RouterLink>
+                        </template>
+                    </AppointmentCard>
+                    <EmptyState
+                        v-else
+                        icon="pi pi-calendar"
+                        title="Rien de planifié"
+                        text="L’accueil du cabinet vous contacte pour en fixer un."
+                    >
+                        <RouterLink v-if="hasPastAppointments" class="text-action" to="/rendez-vous">
+                            Voir l’historique
+                        </RouterLink>
+                    </EmptyState>
                 </div>
+
+                <div v-if="amountDue > 0 || pendingReviews > 0" class="home-alerts">
+                    <NotificationItem
+                        v-if="amountDue > 0"
+                        kicker="Reste à payer"
+                        :title="formatMoney(amountDue)"
+                        to="/documents"
+                        icon="pi pi-wallet"
+                        tone="orange"
+                        action="Voir"
+                    />
+                    <NotificationItem
+                        v-if="pendingReviews > 0"
+                        kicker="Avis"
+                        :title="`${pendingReviews} consultation${pendingReviews > 1 ? 's' : ''} en attente`"
+                        meta="Sur vos consultations clôturées."
+                        to="/consultations"
+                        icon="pi pi-star"
+                        tone="teal"
+                        action="Donner mon avis"
+                    />
+                </div>
+
+                <article v-if="lastConsultation" class="item-card home-last">
+                    <RouterLink class="item-card-link" to="/consultations">
+                        <span class="item-icon" aria-hidden="true"><i class="pi pi-file-edit" /></span>
+                        <span class="item-copy">
+                            <span class="item-kicker">Dernière consultation</span>
+                            <span class="item-title">{{ formatWhen(lastConsultation.date) }}</span>
+                            <span class="item-meta">
+                                <template v-if="lastConsultation.medecin?.nom">{{ lastConsultation.medecin.nom }} · </template>{{ lastConsultation.noteSeance || lastConsultation.type || 'Consultation enregistrée.' }}
+                            </span>
+                        </span>
+                        <span class="notice-action">Historique</span>
+                    </RouterLink>
+                </article>
             </div>
-            <div class="task">
-                <div class="task-skel">
-                    <Skeleton width="46%" height="0.75rem" />
-                    <Skeleton width="62%" height="1.1rem" />
-                </div>
-            </div>
-        </div>
 
-        <div v-else class="task-list">
-            <Message
-                v-if="sectionErrors.appointments"
-                severity="warn"
-                :closable="false"
-                >{{ sectionErrors.appointments }}</Message
-            >
-            <article v-else class="task">
-                <div class="task-copy">
-                    <p class="task-kicker">Prochain rendez-vous</p>
-                    <template v-if="nextAppointment">
-                        <p class="task-title">{{ formatWhen(nextAppointment.dateRdv) }}</p>
-                        <p v-if="nextAppointment.medecin?.nom" class="task-meta">
-                            {{ nextAppointment.medecin.nom }}
-                            <template v-if="nextAppointment.statut">
-                                · {{ nextAppointment.statut }}
-                            </template>
-                        </p>
-                    </template>
-                    <p v-else class="task-title">Rien de planifié</p>
-                    <p v-if="!nextAppointment" class="task-meta">
-                        L’accueil du cabinet vous contacte pour en fixer un.
-                    </p>
-                </div>
-                <RouterLink
-                    v-if="nextAppointment || hasPastAppointments"
-                    class="task-action"
-                    to="/rendez-vous"
-                    >{{ nextAppointment ? 'Voir' : 'Historique' }}</RouterLink
-                >
-            </article>
-
-            <article v-if="amountDue > 0" class="task">
-                <div class="task-copy">
-                    <p class="task-kicker">Reste à payer</p>
-                    <p class="task-title num">{{ formatMoney(amountDue) }}</p>
-                </div>
-                <RouterLink class="task-action" to="/documents">Voir</RouterLink>
-            </article>
-
-            <article v-if="pendingReviews > 0" class="task">
-                <div class="task-copy">
-                    <p class="task-kicker">Avis</p>
-                    <p class="task-title">
-                        {{ pendingReviews }} consultation{{ pendingReviews > 1 ? 's' : '' }}
-                        en attente
-                    </p>
-                </div>
-                <RouterLink class="task-action" to="/consultations">Donner mon avis</RouterLink>
-            </article>
-
-            <article v-if="lastConsultation" class="task">
-                <div class="task-copy">
-                    <p class="task-kicker">Dernière consultation</p>
-                    <p class="task-title">{{ formatWhen(lastConsultation.date) }}</p>
-                    <p class="task-meta">
-                        <template v-if="lastConsultation.medecin?.nom">{{
-                            lastConsultation.medecin.nom
-                        }} · </template>{{ lastConsultation.noteSeance || lastConsultation.type || 'Consultation enregistrée.' }}
-                    </p>
-                </div>
-                <RouterLink class="task-action" to="/consultations">Historique</RouterLink>
-            </article>
-        </div>
+            <nav class="quick-row" aria-label="Accès rapides">
+                <RouterLink to="/rendez-vous"><i class="pi pi-calendar" aria-hidden="true" /><span>Rendez-vous</span></RouterLink>
+                <RouterLink to="/consultations"><i class="pi pi-file-edit" aria-hidden="true" /><span>Consultations</span></RouterLink>
+                <RouterLink to="/paiements"><i class="pi pi-wallet" aria-hidden="true" /><span>Paiements</span></RouterLink>
+                <RouterLink to="/documents"><i class="pi pi-folder-open" aria-hidden="true" /><span>Documents</span></RouterLink>
+            </nav>
+        </template>
     </section>
 </template>
