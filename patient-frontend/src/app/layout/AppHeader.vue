@@ -19,14 +19,12 @@ const variant = computed(() => {
     return 'page';
 });
 
-const firstName = computed(() => {
-    const name = String(auth.user?.name || '').trim();
-    return name ? name.split(/\s+/)[0] : '';
-});
+// The patient record name (prenom + nom) beats the account identifier.
+const patientName = computed(() => String(auth.user?.name || '').trim());
 
 const title = computed(() => {
     if (route.name === 'dashboard') {
-        return firstName.value ? `Bonjour, ${firstName.value}` : 'Bonjour';
+        return patientName.value ? `Bonjour, ${patientName.value}` : 'Bonjour';
     }
     return route.meta.title || 'Mon espace';
 });

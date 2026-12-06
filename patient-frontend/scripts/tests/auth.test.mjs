@@ -51,6 +51,18 @@ test('401 login is generic; missing token and profile failures leave no partial 
     }
 });
 
+test('hero identity prefers the patient first and last name over the account identifier', async () => {
+    const named = { user: { id: 1, username: 'kone.amadou', roles: ['ROLE_PATIENT', 'ROLE_USER'] }, patient: { id: 7, nom: 'Koné', prenom: 'Amadou' } };
+    const withName = setup({ fetchCurrentUser: async () => named });
+    await withName.session.login(credentials);
+    assert.equal(withName.session.snapshot().user.name, 'Amadou Koné');
+    assert.equal(withName.session.snapshot().user.username, 'kone.amadou');
+
+    const withoutName = setup({ fetchCurrentUser: async () => ({ user: patient.user, patient: null }) });
+    await withoutName.session.login(credentials);
+    assert.equal(withoutName.session.snapshot().user.name, 'patient');
+});
+
 test('hydration checks server identity once, never cached identity', async () => {
     let calls = 0;
     const { session } = setup({ fetchCurrentUser: async () => { calls++; return patient; } }, { token: jwt(), refreshToken: 'saved', user: { roles: ['ROLE_ADMIN'] } });

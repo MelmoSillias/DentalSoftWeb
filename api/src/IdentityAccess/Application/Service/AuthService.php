@@ -6,6 +6,7 @@ use App\Communication\Domain\Entity\Notification;
 use App\Communication\Domain\Repository\NotificationRepositoryInterface as NotificationRepository;
 use App\IdentityAccess\Domain\Entity\User;
 use App\IdentityAccess\Domain\Repository\EmployeRepositoryInterface as EmployeRepository;
+use App\Patient\Domain\Entity\Patient;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
@@ -68,6 +69,7 @@ final class AuthService
             $unreadCount = 0;
         }
         $activity = $this->getActivityFeed($user);
+        $portalPatient = $this->portalPatientFor($user);
 
         return [
             'user' => [
@@ -75,6 +77,11 @@ final class AuthService
                 'username' => $user->getUsername(),
                 'roles' => $user->getRoles(),
                 'notificationsEnabled' => $user->isNotificationsEnabled(),
+            ],
+            'patient' => $portalPatient === null ? null : [
+                'id' => $portalPatient->getId(),
+                'nom' => (string) $portalPatient->getNom(),
+                'prenom' => (string) $portalPatient->getPrenom(),
             ],
             'employee' => $employee ? [
                 'id' => $employee->getId(),
@@ -147,6 +154,29 @@ final class AuthService
         $this->em->flush();
 
         return ['status' => 'ok'];
+    }
+
+    /**
+     * Portal accounts resolve their linked patient by ownership first, then by the
+     * identifier used at sign-in, so the welcome hero can show a real name.
+     */
+    private function portalPatientFor(User $user): ?Patient
+    {
+        if (!in_array('ROLE_PATIENT', $user->getRoles(), true)) {
+            return null;
+        }
+
+        $linked = $user->getPortalPatient();
+        if ($linked instanceof Patient) {
+            return $linked;
+        }
+
+        $identifier = trim((string) $user->getUserIdentifier());
+        if ($identifier === '') {
+            return null;
+        }
+
+        return $this->em->getRepository(Patient::class)->findOneByPortalIdentifier($identifier);
     }
 
     /** @return array<int, array<string, mixed>> */

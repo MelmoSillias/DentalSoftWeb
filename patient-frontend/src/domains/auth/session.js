@@ -10,7 +10,13 @@ export function patientIdentity(token, payload, identifier = '') {
     if (claims.realm !== 'patient' || !roles.includes('ROLE_PATIENT') || roles.some((role) => !['ROLE_PATIENT', 'ROLE_USER'].includes(role))) {
         throw new Error('Identifiants incorrects.');
     }
-    return { id: user.id ?? null, username: user.username || identifier, name: user.username || identifier, roles, email: user.email || null };
+    const accountName = user.username || identifier;
+    const patient = payload?.patient;
+    const fullName = [patient?.prenom, patient?.nom]
+        .map((part) => String(part || '').trim())
+        .filter(Boolean)
+        .join(' ');
+    return { id: user.id ?? null, username: accountName, name: fullName || accountName, roles, email: user.email || null };
 }
 
 export function createPatientSession({ api, storage, legacyStorage, onChange = () => {} }) {
