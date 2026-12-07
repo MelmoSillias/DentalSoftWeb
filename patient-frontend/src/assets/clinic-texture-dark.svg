@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360" viewBox="0 0 360 360" fill="none">
+  <defs>
+    <pattern id="clinic" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M24 20.5v7M20.5 24h7" stroke="#eef3ff" stroke-width="1.25" stroke-linecap="round" opacity="0.22"/>
+    </pattern>
+  </defs>
+  <rect width="360" height="360" fill="url(#clinic)"/>
+
+  <g transform="translate(26 20) scale(1.6)" stroke="#eef3ff" stroke-width="1.45" stroke-linejoin="round" opacity="0.5">
+    <path d="M11 8c-6 1-7 8-4 15 2 5 3 11 6 11 3 0 2-10 7-10s4 10 7 10 4-6 6-11c3-7 2-14-4-15-4-1-5 2-9 2s-5-3-9-2Z"/>
+    <path d="M15 15c3 2 7 2 10 0" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(196 30)" stroke="#eef3ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.5">
+    <rect x="15" y="15" width="12" height="12" rx="2.2"/>
+    <rect x="44" y="8.5" width="12" height="12" rx="2.2"/>
+    <rect x="73" y="15" width="12" height="12" rx="2.2"/>
+    <path d="M2 40C16 6 84 6 98 40"/>
+  </g>
+
+  <g transform="translate(100 138)" stroke="#eef3ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.46">
+    <path d="M1 30c1-16 8-22 14-22s13 6 14 22"/>
+    <path d="M35 30c1-16 8-22 14-22s13 6 14 22"/>
+    <path d="M69 30c1-16 8-22 14-22s13 6 14 22"/>
+    <path d="M0 30h98"/>
+  </g>
+
+  <g transform="translate(64 292)" stroke="#c6f4ee" stroke-width="1.7" stroke-linecap="round" opacity="0.46">
+    <circle r="17"/>
+    <path d="M-9 0h18M0-9v18"/>
+  </g>
+
+  <g transform="translate(286 292)" stroke="#eef3ff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" opacity="0.48">
+    <ellipse rx="24" ry="28"/>
+    <path d="M-9 -7c7 4 11 4 18 0"/>
+    <path d="M-9 8c7-4 11-4 18 0"/>
+    <path d="M0 -15v30"/>
+  </g>
+</svg>

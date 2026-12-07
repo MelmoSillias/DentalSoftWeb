@@ -45,7 +45,7 @@
     --pp-ink: #27364b;
     --pp-muted: #8793a5;
     --pp-bg: #f0f4ff;
-    --pp-grain: url('./assets/grain-light.svg');
+    --pp-texture: url('./assets/clinic-texture-light.svg');
     --pp-surface: #ffffff;
     --pp-soft: #e8f0fe;
     --pp-border: #e8edf5;
@@ -71,7 +71,7 @@
     --pp-ink: #f4f4f5;
     --pp-muted: #a1a1aa;
     --pp-bg: #0f1115;
-    --pp-grain: url('./assets/grain-dark.svg');
+    --pp-texture: url('./assets/clinic-texture-dark.svg');
     --pp-surface: #18181b;
     --pp-soft: #27272a;
     --pp-border: #3f3f46;
@@ -92,9 +92,9 @@ body,
 .login-page,
 .public-page {
     background-color: var(--pp-bg);
-    background-image: var(--pp-grain);
+    background-image: var(--pp-texture);
     background-repeat: repeat;
-    background-size: 240px 240px;
+    background-size: 360px 360px;
 }
 
 body {
