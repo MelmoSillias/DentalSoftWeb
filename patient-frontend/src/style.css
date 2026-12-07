@@ -45,6 +45,7 @@
     --pp-ink: #27364b;
     --pp-muted: #8793a5;
     --pp-bg: #f0f4ff;
+    --pp-grain: url('./assets/grain-light.svg');
     --pp-surface: #ffffff;
     --pp-soft: #e8f0fe;
     --pp-border: #e8edf5;
@@ -70,6 +71,7 @@
     --pp-ink: #f4f4f5;
     --pp-muted: #a1a1aa;
     --pp-bg: #0f1115;
+    --pp-grain: url('./assets/grain-dark.svg');
     --pp-surface: #18181b;
     --pp-soft: #27272a;
     --pp-border: #3f3f46;
@@ -85,8 +87,17 @@ html, body, #app {
     min-height: 100%;
 }
 
+body,
+.app-shell,
+.login-page,
+.public-page {
+    background-color: var(--pp-bg);
+    background-image: var(--pp-grain);
+    background-repeat: repeat;
+    background-size: 240px 240px;
+}
+
 body {
-    background: var(--pp-bg);
     color: var(--pp-ink);
     overflow-x: clip;
 }
@@ -213,7 +224,6 @@ button:disabled { cursor: not-allowed; }
 .app-shell {
     --sidebar-width: var(--pp-sidebar-width);
     min-height: calc(100dvh - var(--connection-banner-offset, 0px));
-    background: var(--pp-bg);
 }
 .sidebar-is-collapsed { --sidebar-width: var(--pp-sidebar-rail); }
 .workspace, .workspace-main, .shell-frame { min-width: 0; }
@@ -1145,7 +1155,6 @@ button:disabled { cursor: not-allowed; }
     display: flex;
     flex-direction: column;
     align-items: center;
-    background: var(--pp-bg);
 }
 .public-page { padding-bottom: 32px; }
 .login-band {
@@ -1428,6 +1437,15 @@ button:disabled { cursor: not-allowed; }
     .item-card:has(.item-card-link:hover),
     .item-card.is-actionable:hover {
         border-color: color-mix(in srgb, var(--pp-primary) 28%, var(--pp-border));
+    }
+}
+
+@media (prefers-contrast: more) {
+    body,
+    .app-shell,
+    .login-page,
+    .public-page {
+        background-image: none;
     }
 }
 
