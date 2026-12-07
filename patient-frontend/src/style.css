@@ -1365,6 +1365,8 @@ button:disabled { cursor: not-allowed; }
     outline-offset: -4px;
 }
 .password-reveal:active { color: var(--pp-primary); }
+.p-password-input::-ms-reveal,
+.p-password-input::-ms-clear { display: none; }
 .p-message { border-radius: 14px; max-width: 100%; overflow-wrap: anywhere; }
 .p-toast.p-toast-top-right {
     top: calc(var(--connection-banner-offset, 0px) + 12px);
@@ -1490,6 +1492,7 @@ button:disabled { cursor: not-allowed; }
 
 @media (hover: hover) and (pointer: fine) {
     .star-btn:hover { color: var(--pp-orange); }
+    .password-reveal:hover { color: var(--pp-ink); }
     .notice:hover,
     .item-card:has(.item-card-link:hover),
     .item-card.is-actionable:hover {
