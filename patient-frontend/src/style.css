@@ -45,7 +45,6 @@
     --pp-ink: #27364b;
     --pp-muted: #8793a5;
     --pp-bg: #f0f4ff;
-    --pp-texture: url('./assets/clinic-texture-light.svg');
     --pp-surface: #ffffff;
     --pp-soft: #e8f0fe;
     --pp-border: #e8edf5;
@@ -71,7 +70,6 @@
     --pp-ink: #f4f4f5;
     --pp-muted: #a1a1aa;
     --pp-bg: #0f1115;
-    --pp-texture: url('./assets/clinic-texture-dark.svg');
     --pp-surface: #18181b;
     --pp-soft: #27272a;
     --pp-border: #3f3f46;
@@ -92,9 +90,38 @@ body,
 .login-page,
 .public-page {
     background-color: var(--pp-bg);
-    background-image: var(--pp-texture);
+}
+
+.app-shell,
+.login-page,
+.public-page {
+    position: relative;
+    isolation: isolate;
+}
+
+.app-shell::before,
+.login-page::before,
+.public-page::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: url('./assets/patterns/medical-motif.png');
     background-repeat: repeat;
-    background-size: 360px 360px;
+    background-size: 36rem;
+    background-position: center;
+    filter: grayscale(1) brightness(0.62) contrast(7);
+    opacity: 0.12;
+    mix-blend-mode: multiply;
+}
+
+.app-dark .app-shell::before,
+.app-dark .login-page::before,
+.app-dark .public-page::before {
+    filter: grayscale(1) brightness(0.62) contrast(7) invert(1);
+    opacity: 0.12;
+    mix-blend-mode: screen;
 }
 
 body {
@@ -1306,8 +1333,38 @@ button:disabled { cursor: not-allowed; }
 }
 .p-inputtext.p-invalid,
 .feedback-textarea[aria-invalid='true'] { border-color: #dc2626 !important; }
-.p-password-toggle-mask-icon,
-.p-password .p-password-toggle-button { min-width: 44px; min-height: 44px; }
+.p-password { position: relative; }
+.p-password:has(.password-reveal) .p-password-input {
+    padding-inline-end: 52px !important;
+}
+.password-reveal {
+    position: absolute;
+    z-index: 1;
+    top: 2px;
+    bottom: 2px;
+    inset-inline-end: 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    appearance: none;
+    background: transparent;
+    color: var(--pp-muted);
+    font: inherit;
+    line-height: 1;
+}
+.password-reveal .pi { font-size: 1.25rem; line-height: 1; }
+.password-reveal:focus-visible {
+    outline: 2px solid var(--pp-primary);
+    outline-offset: -4px;
+}
+.password-reveal:active { color: var(--pp-primary); }
 .p-message { border-radius: 14px; max-width: 100%; overflow-wrap: anywhere; }
 .p-toast.p-toast-top-right {
     top: calc(var(--connection-banner-offset, 0px) + 12px);
@@ -1441,11 +1498,10 @@ button:disabled { cursor: not-allowed; }
 }
 
 @media (prefers-contrast: more) {
-    body,
-    .app-shell,
-    .login-page,
-    .public-page {
-        background-image: none;
+    .app-shell::before,
+    .login-page::before,
+    .public-page::before {
+        content: none;
     }
 }
 

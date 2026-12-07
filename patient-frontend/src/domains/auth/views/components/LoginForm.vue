@@ -1,5 +1,6 @@
 <script setup>
 import { useAuthForm } from '@/domains/auth/useAuthForm.js';
+import PasswordField from './PasswordField.vue';
 
 const emit = defineEmits(['success']);
 const props = defineProps({
@@ -47,14 +48,13 @@ async function onSubmit() {
                     <i class="pi pi-lock" />
                     Mot de passe
                 </label>
-                <Password
+                <PasswordField
                     input-id="password"
                     autocomplete="current-password"
                     required
                     placeholder="Votre mot de passe"
                     v-model="form.password"
                     :feedback="false"
-                    toggle-mask
                     fluid
                     :disabled="props.disabled"
                 />

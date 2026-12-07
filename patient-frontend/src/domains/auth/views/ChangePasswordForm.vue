@@ -2,6 +2,7 @@
 import { reactive, ref } from 'vue';
 import { useAuthStore } from '../store.js';
 import { emitAppToast } from '../../../shared/api/toastBus.js';
+import PasswordField from './components/PasswordField.vue';
 
 const auth = useAuthStore();
 const form = reactive({ oldPassword: '', newPassword: '', confirmation: '' });
@@ -30,15 +31,15 @@ async function submit() {
         <Message v-if="error" severity="error" :closable="false">{{ error }}</Message>
         <div class="field-block">
             <label class="field-label" for="current-password">Mot de passe actuel</label>
-            <Password v-model="form.oldPassword" input-id="current-password" autocomplete="current-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
+            <PasswordField v-model="form.oldPassword" input-id="current-password" autocomplete="current-password" :feedback="false" fluid required :disabled="loading" />
         </div>
         <div class="field-block">
             <label class="field-label" for="new-password">Nouveau mot de passe</label>
-            <Password v-model="form.newPassword" input-id="new-password" autocomplete="new-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
+            <PasswordField v-model="form.newPassword" input-id="new-password" autocomplete="new-password" :feedback="false" fluid required :disabled="loading" />
         </div>
         <div class="field-block">
             <label class="field-label" for="confirm-password">Confirmer le mot de passe</label>
-            <Password v-model="form.confirmation" input-id="confirm-password" autocomplete="new-password" :feedback="false" toggle-mask fluid required :disabled="loading" />
+            <PasswordField v-model="form.confirmation" input-id="confirm-password" autocomplete="new-password" :feedback="false" fluid required :disabled="loading" />
         </div>
         <p class="muted">Cette modification déconnecte vos sessions existantes.</p>
         <Button type="submit" label="Modifier le mot de passe" :loading="loading" />
