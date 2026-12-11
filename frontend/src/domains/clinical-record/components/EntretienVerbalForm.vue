@@ -26,7 +26,7 @@ const props = defineProps({
     }
 });
 
-const emit = defineEmits(['update:modelValue', 'save', 'open-rdv']);
+const emit = defineEmits(['update:modelValue', 'save']);
 
 const isBook = computed(() => props.layout === 'book');
 
@@ -230,11 +230,8 @@ const _deleteAntecedent = (row) => {
 <template>
     <div class="medical-form-block" :class="{ 'is-book': isBook }">
         <div class="medical-form-block__header">
-            <div>
-                <h3 class="medical-form-block__title">Questionnaire médical</h3>
-                <p v-if="!isBook" class="medical-form-block__subtitle">Anamnèse, antécédents et habitudes déclarées</p>
-            </div>
-            <Button label="Sauvegarder" icon="pi pi-save" :loading="saving" @click="emit('save')" />
+            <h3 class="medical-form-block__title">Questionnaire médical</h3>
+            <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
         </div>
 
         <div class="medical-form-block__body space-y-4">
@@ -248,13 +245,8 @@ const _deleteAntecedent = (row) => {
                     <Textarea :modelValue="form.anamnese" rows="4" aria-label="Anamnèse détaillée" placeholder="Évolution de la maladie, contexte et historique..." class="w-full" @update:modelValue="(v) => updateField('anamnese', v)" />
                 </div>
 
-                <div v-if="isFemalePatient" class="dossier-section-block lg:col-span-4">
-                    <div class="flex items-center gap-2 mb-3">
-                        <div class="flex items-center justify-center w-6 h-6 rounded-md bg-emerald-500/10">
-                            <i class="pi pi-heart text-emerald-500 text-sm"></i>
-                        </div>
-                        <h4 class="font-semibold text-surface-900 dark:text-surface-100">Etat gynecologique</h4>
-                    </div>
+                <div v-if="isFemalePatient" class="dossier-section-block lg:col-span-12">
+                    <h4 class="dossier-section-label">État gynécologique</h4>
                     <div class="space-y-4">
                         <div class="flex items-center justify-between">
                             <span class="text-sm text-surface-700 dark:text-surface-300">Allaitement</span>
@@ -286,16 +278,6 @@ const _deleteAntecedent = (row) => {
                                 @update:modelValue="(v) => updateField('etatGynecologique', { ...form.etatGynecologique, menstrues: v })"
                             />
                         </div>
-                    </div>
-                </div>
-
-                <div v-if="isFemalePatient" class="dossier-section-block lg:col-span-8">
-                    <div class="flex items-center justify-between gap-3">
-                        <div>
-                            <h4 class="font-semibold text-surface-900 dark:text-surface-100">Prochain rendez-vous</h4>
-                            <p class="text-sm text-surface-500 dark:text-surface-400 mt-1">Créer rapidement un nouveau rendez-vous pour ce patient.</p>
-                        </div>
-                        <Button icon="pi pi-calendar-plus" label="Créer" size="small" @click="emit('open-rdv')" />
                     </div>
                 </div>
             </div>

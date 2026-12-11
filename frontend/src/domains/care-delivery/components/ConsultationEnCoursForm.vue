@@ -277,48 +277,24 @@ const consultationTypes = [
 
 <!-- ConsultationEnCours.vue -->
 <template>
-    <div class="rounded-2xl border border-surface-200/50 dark:border-surface-700/50 bg-gradient-to-br from-surface-0 to-surface-50/80 dark:from-surface-800 dark:to-surface-900/80 p-6 shadow-sm">
-        <div v-if="loading" class="flex min-h-[20rem] flex-col items-center justify-center gap-3">
-            <ProgressSpinner strokeWidth="4" style="width: 48px; height: 48px" />
-            <p class="text-sm text-surface-500 dark:text-surface-400">Chargement des données de consultation...</p>
+    <div class="medical-form-block">
+        <div v-if="loading" class="flex min-h-[12rem] flex-col items-center justify-center gap-3">
+            <ProgressSpinner strokeWidth="4" style="width: 40px; height: 40px" />
+            <p class="dossier-state__text">Chargement de la consultation…</p>
         </div>
         <template v-else>
-            <!-- Header -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-surface-100 dark:border-surface-700">
-                <div class="flex items-center gap-3">
-                    <div class="p-2.5 rounded-xl bg-primary-500/10 dark:bg-primary-500/20">
-                        <i class="pi pi-calendar-clock text-primary-600 dark:text-primary-400 text-xl"></i>
-                    </div>
-                    <div>
-                        <h3 class="text-xl font-bold text-surface-900 dark:text-surface-50">Consultation en cours</h3>
-                        <p class="text-sm text-surface-500 dark:text-surface-400 mt-1">Informations de la séance actuelle</p>
-                    </div>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <Button
-                        v-if="!readonly"
-                        label="Sauvegarder"
-                        icon="pi pi-save"
-                        :loading="saving"
-                        class="rounded-xl px-4 py-2.5 font-medium shadow-sm hover:shadow-md transition-all bg-gradient-to-r from-primary-500 to-primary-600 border-0 text-white"
-                        @click="emit('save')"
-                    />
-                    <Button
-                        v-if="!readonly"
-                        label="Clôturer"
-                        icon="pi pi-lock"
-                        severity="danger"
-                        :loading="clotureLoading"
-                        class="rounded-xl px-4 py-2.5 font-medium shadow-sm hover:shadow-md transition-all bg-gradient-to-r from-red-500 to-red-600 border-0 text-white"
-                        @click="emit('cloture')"
-                    />
+            <div class="medical-form-block__header">
+                <h3 class="medical-form-block__title">Consultation en cours</h3>
+                <div class="flex flex-wrap gap-1">
+                    <Button v-if="!readonly" label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
+                    <Button v-if="!readonly" label="Clôturer" icon="pi pi-lock" size="small" severity="danger" outlined :loading="clotureLoading" @click="emit('cloture')" />
                 </div>
             </div>
 
-            <!-- Content -->
-            <div class="space-y-6" :class="readonly ? 'pointer-events-none select-none opacity-80' : ''">
-                <!-- Personnel & Salle -->
-                <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-5">
+            <div class="medical-form-block__body">
+
+            <div class="space-y-4" :class="readonly ? 'pointer-events-none select-none opacity-80' : ''">
+                <div>
                     <div class="flex flex-wrap gap-4">
                         <div class="flex-1 space-y-2 col-6 md:col-4">
                             <label class="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-2">
@@ -420,34 +396,29 @@ const consultationTypes = [
                     </div>
                 </div>
 
-                <!-- Soins -->
-                <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-5">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                        <div class="flex items-center gap-3">
-                            <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-blue-500/10">
-                                <i class="pi pi-heart text-blue-500"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-lg font-semibold text-surface-900 dark:text-surface-100">Soins réalisés</h4>
-                                <p class="text-sm text-surface-500 dark:text-surface-400">Actes médicaux effectués</p>
-                            </div>
+                <div class="dossier-section-block">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h4 class="dossier-section-label mb-0">Soins réalisés</h4>
+                        <div class="flex flex-wrap gap-1">
+                            <Button icon="pi pi-plus" label="Ajouter un soin" size="small" text @click="addActe('')" />
+                            <Button icon="pi pi-list-check" label="Ajouter plusieurs" size="small" text @click="openAddActeDialog" />
                         </div>
-                        <Button icon="pi pi-plus" label="Ajouter un soin" size="small" class="rounded-xl px-4 py-2.5 bg-gradient-to-r from-blue-500 to-blue-600 border-0 text-white shadow-sm hover:shadow-md transition-all" @click="addActe('')" />
-                        <Button icon="pi pi-list-check" label="Ajouter plusieurs" size="small" severity="secondary" class="rounded-xl px-4 py-2.5" @click="openAddActeDialog" />
                     </div>
 
-                    <!-- Soins List -->
-                    <div class="space-y-4">
-                        <div v-if="!(form.actes && form.actes.length)" class="text-center py-6">
-                            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-100 dark:bg-surface-800 mb-3">
-                                <i class="pi pi-inbox text-2xl text-surface-400"></i>
-                            </div>
-                            <p class="text-surface-600 dark:text-surface-400">Aucun acte ajouté. Commencez par ajouter votre premier soin.</p>
-                        </div>
+                    <div class="space-y-1">
+                        <p v-if="!(form.actes && form.actes.length)" class="dossier-state__text" style="text-align: left">Aucun acte. Ajoutez le premier soin de la séance.</p>
 
-                        <div v-for="(acte, idx) in form.actes" :key="idx">
-                            <ActeLineCard :acte="acte" :index="idx" :soins="soinsList" :formule-dentaire="formuleDentaire" :subtotal="acteSubtotals[idx] ?? acteTotal(acte)" @update="(patch) => updateActe(idx, patch)" @remove="removeActe(idx)" />
-                        </div>
+                        <ActeLineCard
+                            v-for="(acte, idx) in form.actes"
+                            :key="idx"
+                            :acte="acte"
+                            :index="idx"
+                            :soins="soinsList"
+                            :formule-dentaire="formuleDentaire"
+                            :subtotal="acteSubtotals[idx] ?? acteTotal(acte)"
+                            @update="(patch) => updateActe(idx, patch)"
+                            @remove="removeActe(idx)"
+                        />
                     </div>
 
                     <!-- Total Soins -->
@@ -512,49 +483,19 @@ const consultationTypes = [
                 </AppDialog>
 
                 <!-- Ordonnances -->
-                <div v-if="!hideOrdonnances" class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-5" :class="readonly ? 'pointer-events-auto select-auto opacity-100' : ''">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
-                        <div class="flex items-center gap-3">
-                            <div class="flex items-center justify-center w-8 h-8 rounded-lg bg-purple-500/10">
-                                <i class="pi pi-clipboard text-purple-500"></i>
-                            </div>
-                            <div>
-                                <h4 class="text-lg font-semibold text-surface-900 dark:text-surface-100">Ordonnances</h4>
-                                <p class="text-sm text-surface-500 dark:text-surface-400">Prescriptions médicamenteuses</p>
-                            </div>
-                        </div>
-                        <Button
-                            v-if="!readonly"
-                            icon="pi pi-plus"
-                            label="Nouvelle ordonnance"
-                            size="small"
-                            class="rounded-xl px-4 py-2.5 bg-gradient-to-r from-purple-500 to-purple-600 border-0 text-white shadow-sm hover:shadow-md transition-all"
-                            @click="emit('open-ordonnance')"
-                        />
+                <div v-if="!hideOrdonnances" class="dossier-section-block" :class="readonly ? 'pointer-events-auto select-auto opacity-100' : ''">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <h4 class="dossier-section-label mb-0">Ordonnances</h4>
+                        <Button v-if="!readonly" icon="pi pi-plus" label="Nouvelle ordonnance" size="small" text @click="emit('open-ordonnance')" />
                     </div>
 
-                    <!-- Ordonnances List -->
-                    <div class="space-y-3">
-                        <div v-if="!(ordonnances && ordonnances.length)" class="text-center py-6">
-                            <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface-100 dark:bg-surface-800 mb-3">
-                                <i class="pi pi-file text-2xl text-surface-400"></i>
-                            </div>
-                            <p class="text-surface-600 dark:text-surface-400">Aucune ordonnance. Créez une nouvelle ordonnance.</p>
-                        </div>
+                    <div>
+                        <p v-if="!(ordonnances && ordonnances.length)" class="dossier-state__text" style="text-align: left">Aucune ordonnance. Créez-en une pour cette séance.</p>
 
-                        <div
-                            v-for="ordo in ordonnances"
-                            :key="ordo.id"
-                            class="flex items-center justify-between p-3 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800 hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors"
-                        >
-                            <div class="flex items-center gap-3 min-w-0">
-                                <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-purple-500/10 shrink-0">
-                                    <i class="pi pi-clipboard text-purple-500"></i>
-                                </div>
-                                <div class="min-w-0">
-                                    <div class="font-medium text-surface-900 dark:text-surface-100 truncate">Ordonnance du {{ ordo.date || '—' }}</div>
-                                    <div class="text-sm text-surface-600 dark:text-surface-400 truncate">Par {{ ordo.medecinNom || ordo.medecin || '—' }}</div>
-                                </div>
+                        <div v-for="ordo in ordonnances" :key="ordo.id" class="dossier-list-item">
+                            <div class="min-w-0">
+                                <div class="font-medium" style="font-size: var(--page-section-subtitle-size); color: var(--text-color)">Ordonnance du {{ ordo.date || '—' }}</div>
+                                <div style="font-size: var(--page-kpi-meta-size); color: var(--text-color-secondary)">{{ ordo.medecinNom || ordo.medecin || '—' }} · {{ ordo.lignes?.length || 0 }} ligne(s)</div>
                             </div>
                             <div class="flex items-center gap-1 shrink-0">
                                 <Badge :value="ordo.lignes?.length || 0" severity="info" class="px-2 py-1 text-xs hidden sm:inline-flex" />
@@ -566,21 +507,21 @@ const consultationTypes = [
                     </div>
                 </div>
 
-                <!-- Session Summary -->
-                <div class="grid grid-cols-1 gap-4" :class="hideOrdonnances ? 'md:grid-cols-2' : 'md:grid-cols-3'">
-                    <div class="p-4 rounded-xl bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-900/20 dark:to-blue-800/20 border border-blue-200/50 dark:border-blue-800/50">
-                        <div class="text-sm font-medium text-blue-700 dark:text-blue-300">Actes réalisés</div>
-                        <div class="text-2xl font-bold text-blue-900 dark:text-blue-100 mt-1">{{ form.actes?.length || 0 }}</div>
+                <div class="dossier-section-block">
+                    <div class="dossier-field-row">
+                        <span class="dossier-field-row__label">Actes réalisés</span>
+                        <span class="dossier-field-row__value tabular-nums">{{ form.actes?.length || 0 }}</span>
                     </div>
-                    <div v-if="!hideOrdonnances" class="p-4 rounded-xl bg-gradient-to-br from-emerald-50 to-emerald-100/50 dark:from-emerald-900/20 dark:to-emerald-800/20 border border-emerald-200/50 dark:border-emerald-800/50">
-                        <div class="text-sm font-medium text-emerald-700 dark:text-emerald-300">Ordonnances</div>
-                        <div class="text-2xl font-bold text-emerald-900 dark:text-emerald-100 mt-1">{{ ordonnances?.length || 0 }}</div>
+                    <div v-if="!hideOrdonnances" class="dossier-field-row">
+                        <span class="dossier-field-row__label">Ordonnances</span>
+                        <span class="dossier-field-row__value tabular-nums">{{ ordonnances?.length || 0 }}</span>
                     </div>
-                    <div class="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-amber-100/50 dark:from-amber-900/20 dark:to-amber-800/20 border border-amber-200/50 dark:border-amber-800/50">
-                        <div class="text-sm font-medium text-amber-700 dark:text-amber-300">Coût total</div>
-                        <div class="text-2xl font-bold text-amber-900 dark:text-amber-100 mt-1">{{ formatCurrency(totalActesValue) }}</div>
+                    <div class="dossier-field-row">
+                        <span class="dossier-field-row__label">Coût total</span>
+                        <span class="dossier-field-row__value tabular-nums">{{ formatCurrency(totalActesValue) }}</span>
                     </div>
                 </div>
+            </div>
             </div>
         </template>
     </div>

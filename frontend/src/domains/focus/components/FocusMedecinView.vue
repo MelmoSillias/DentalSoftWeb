@@ -47,7 +47,7 @@ const props = defineProps({
     }
 });
 
-const emit = defineEmits(['clear-selection', 'select-consultation', 'patient-loaded', 'consultation-closed', 'preview-invoice', 'pay-invoice']);
+const emit = defineEmits(['clear-selection', 'select-consultation', 'patient-loaded', 'consultation-closed', 'preview-invoice', 'pay-invoice', 'open-create-rdv']);
 
 const { consultations, selectedConsultationId, selectedPatient, hidePatientDossier, hidePatientPhone, allowInvoiceSettlement } = toRefs(props);
 
@@ -541,6 +541,7 @@ watch(
                         :patient="selectedPatient"
                         :flat="true"
                         :hide-actions="true"
+                        show-appointment-action
                         :hide-phone="hidePatientPhone"
                         :ordonnances="consultationOrdonnances"
                         :consultation-readonly="currentConsultationClosed"
@@ -553,6 +554,7 @@ watch(
                         @view-ordonnance="openViewOrdonnance"
                         @edit-ordonnance="openEditOrdonnance"
                         @print-ordonnance="printOrdonnance"
+                        @new-rdv="emit('open-create-rdv', selectedPatient)"
                     />
 
                     <div v-else-if="selectedPatient && hidePatientDossier" class="flex flex-col items-center justify-center py-16 text-center">
@@ -892,6 +894,7 @@ watch(
                     :patient="selectedPatient"
                     :flat="true"
                     :hide-actions="true"
+                    show-appointment-action
                     :hide-phone="hidePatientPhone"
                     :ordonnances="consultationOrdonnances"
                     :consultation-readonly="currentConsultationClosed"
@@ -904,6 +907,7 @@ watch(
                     @view-ordonnance="openViewOrdonnance"
                     @edit-ordonnance="openEditOrdonnance"
                     @print-ordonnance="printOrdonnance"
+                    @new-rdv="emit('open-create-rdv', selectedPatient)"
                 />
 
                 <div v-else-if="selectedPatient && hidePatientDossier" class="flex flex-col items-center justify-center px-5 py-16 text-center">

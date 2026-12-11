@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
 
 <!-- SectionSwitcher.vue -->
 <template>
-    <div class="medical-form-ui w-full">
+    <div class="medical-form-ui w-full" :class="{ 'is-tabs': mode === 'tabs' }">
         <!-- ===== MODE TABS ===== -->
         <template v-if="mode === 'tabs'">
             <div class="medical-form-nav">
@@ -145,7 +145,7 @@ onBeforeUnmount(() => {
                 </button>
             </div>
 
-            <div class="w-full min-w-0 p-4 md:p-6 xl:p-8">
+            <div class="medical-form-tab w-full min-w-0">
                 <slot :name="active"></slot>
             </div>
         </template>

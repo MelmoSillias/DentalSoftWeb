@@ -1294,6 +1294,7 @@ onBeforeUnmount(() => {
                 "
                 @patient-loaded="handlePatientLoaded"
                 @consultation-closed="handleMedecinConsultationClosed"
+                @open-create-rdv="openCreateRdvForPatient"
             />
 
             <FocusRendezVousView v-else-if="selectedMode === 'rdv'" class="min-h-0 min-w-0 flex-1" embedded />

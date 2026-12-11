@@ -59,11 +59,8 @@ watch(
 <template>
     <div class="medical-form-block" :class="{ 'is-book': isBook }">
         <div class="medical-form-block__header">
-            <div>
-                <h3 class="medical-form-block__title">Bilans</h3>
-                <p v-if="!isBook" class="medical-form-block__subtitle">Formule dentaire et examens</p>
-            </div>
-            <Button label="Sauvegarder" icon="pi pi-save" :loading="saving" @click="emit('save')" />
+            <h3 class="medical-form-block__title">Bilans</h3>
+            <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
         </div>
 
         <div class="medical-form-block__body space-y-4">

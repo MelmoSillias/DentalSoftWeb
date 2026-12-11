@@ -355,6 +355,50 @@
     padding: 0.75rem 0.875rem;
 }
 
+/* Onglets de la fiche : le panneau est déjà dans page-section.
+   Pas de seconde carte, entête courte et identique d'un onglet à l'autre. */
+.medical-form-ui.is-tabs .medical-form-tab {
+    padding: 0.75rem 0.875rem 1rem;
+}
+
+.medical-form-ui.is-tabs .medical-form-block {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+}
+
+.medical-form-ui.is-tabs .medical-form-block .medical-form-block {
+    margin-top: 0.75rem;
+    padding-top: 0.75rem;
+    border: 0;
+    border-top: 1px solid color-mix(in srgb, var(--surface-border) 70%, transparent);
+    border-radius: 0;
+    background: transparent;
+}
+
+.medical-form-ui.is-tabs .medical-form-block__header {
+    align-items: center;
+    padding: 0 0 0.5rem;
+    background: transparent;
+}
+
+.medical-form-ui.is-tabs .medical-form-block > .medical-form-block__header .medical-form-block__title {
+    font-size: var(--page-section-subtitle-size) !important;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.medical-form-ui.is-tabs .medical-form-block__subtitle {
+    display: none;
+}
+
+.medical-form-ui.is-tabs .medical-form-block__body {
+    padding: 0;
+}
+
 .medical-form-row {
     display: grid;
     grid-template-columns: minmax(7rem, 32%) 1fr;

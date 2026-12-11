@@ -156,11 +156,8 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
 <template>
     <div class="medical-form-block" :class="{ 'is-book': isBook }">
         <div class="medical-form-block__header">
-            <div>
-                <h3 class="medical-form-block__title">Examens cliniques</h3>
-                <p v-if="!isBook" class="medical-form-block__subtitle">Observation et examens locaux</p>
-            </div>
-            <Button label="Sauvegarder" icon="pi pi-save" :loading="saving" @click="emit('save')" />
+            <h3 class="medical-form-block__title">Examens</h3>
+            <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
         </div>
 
         <div class="medical-form-block__body">
@@ -182,10 +179,10 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
                                 <Button label="Ajouter" icon="pi pi-plus" size="small" outlined @click="addExamenLabo" />
                             </div>
 
-                            <div v-if="!examensLaboRows.length" class="text-sm text-surface-500 dark:text-surface-400 border border-dashed border-surface-300 dark:border-surface-600 rounded-xl p-4">Aucun examen complémentaire ajouté.</div>
+                            <p v-if="!examensLaboRows.length" class="dossier-state__text" style="text-align: left">Aucun examen complémentaire. Ajoutez une ligne pour le renseigner.</p>
 
                             <div v-else class="space-y-3">
-                                <div v-for="(item, idx) in examensLaboRows" :key="idx" class="rounded-xl border border-surface-200 dark:border-surface-700 p-4 bg-surface-0 dark:bg-surface-800/40">
+                                <div v-for="(item, idx) in examensLaboRows" :key="idx" class="dossier-section-block">
                                     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
                                         <div class="lg:col-span-2 space-y-1">
                                             <label class="text-xs text-surface-500">Type</label>
@@ -225,20 +222,20 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
                         <h4 v-if="isBook" class="fiche-book__title">Exobuccal</h4>
                         <div class="space-y-6">
                             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                                <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-700/30 border border-surface-200 dark:border-surface-700">
-                                    <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-3">Exobuccal - Inspection</h4>
+                                <div class="dossier-section-block">
+                                    <h4 class="dossier-section-label">Exobuccal — inspection</h4>
                                     <div class="space-y-2 grid lg:grid-cols-2 sm:grid-cols-1 gap-3">
-                                        <div v-for="label in exoInspectionList" :key="label" class="flex flex-col gap-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-800">
+                                        <div v-for="label in exoInspectionList" :key="label" class="flex flex-col gap-2">
                                             <span class="text-sm font-medium text-surface-700 dark:text-surface-300">{{ label }}</span>
                                             <Textarea :modelValue="getMapValue('exobuccalInspection', label)" placeholder="Details" rows="4" class="w-full h-auto" @update:modelValue="(v) => updateMapValue('exobuccalInspection', label, v)" />
                                         </div>
                                     </div>
                                 </div>
 
-                                <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-700/30 border border-surface-200 dark:border-surface-700">
-                                    <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-3">Exobuccal - Palpation</h4>
+                                <div class="dossier-section-block">
+                                    <h4 class="dossier-section-label">Exobuccal — palpation</h4>
                                     <div class="space-y-2 grid grid-cols-2 sm:grid-cols-1 gap-3">
-                                        <div v-for="label in exoPalpationList" :key="label" class="flex flex-col gap-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-800">
+                                        <div v-for="label in exoPalpationList" :key="label" class="flex flex-col gap-2">
                                             <span class="text-sm font-medium text-surface-700 dark:text-surface-300">{{ label }}</span>
                                             <Textarea :modelValue="getMapValue('exobuccalPalpation', label)" placeholder="Details" class="w-full" @update:modelValue="(v) => updateMapValue('exobuccalPalpation', label, v)" />
                                         </div>
@@ -246,10 +243,10 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
                                 </div>
                             </div>
 
-                            <div class="p-4 rounded-xl bg-surface-50 dark:bg-surface-700/30 border border-surface-200 dark:border-surface-700">
-                                <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-3">Chaines ganglionnaires</h4>
+                            <div class="dossier-section-block">
+                                <h4 class="dossier-section-label">Chaînes ganglionnaires</h4>
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                                    <div v-for="label in chainesList" :key="label" class="flex items-center gap-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-800">
+                                    <div v-for="label in chainesList" :key="label" class="flex items-center gap-2">
                                         <Checkbox :modelValue="Boolean(form?.chainesGanglionnaires?.[label])" binary @update:modelValue="(v) => updateMapValue('chainesGanglionnaires', label, v)" />
                                         <span class="text-sm font-medium text-surface-700 dark:text-surface-300">{{ label }}</span>
                                     </div>
@@ -331,8 +328,8 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
                     <TabPanel value="tissus">
                         <h4 v-if="isBook" class="fiche-book__title">Tissus</h4>
                         <div class="space-y-6">
-                            <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-4 overflow-x-auto">
-                                <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-3">Examen des tissus mous</h4>
+                            <div class="dossier-section-block overflow-x-auto">
+                                <h4 class="dossier-section-label">Examen des tissus mous</h4>
                                 <table class="w-full text-sm">
                                     <thead>
                                         <tr>
@@ -353,8 +350,8 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
                                 </table>
                             </div>
 
-                            <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-4 overflow-x-auto">
-                                <h4 class="font-semibold text-surface-900 dark:text-surface-100 mb-3">Examen des tissus durs</h4>
+                            <div class="dossier-section-block overflow-x-auto">
+                                <h4 class="dossier-section-label">Examen des tissus durs</h4>
                                 <table class="w-full text-sm">
                                     <thead>
                                         <tr>
@@ -408,6 +405,6 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
 <style scoped>
 .medical-exam-panels.p-tabpanels {
     min-width: 0;
-    padding: clamp(0.75rem, 2vw, 1.5rem);
+    padding: 0.75rem 0 0;
 }
 </style>

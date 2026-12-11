@@ -1,6 +1,5 @@
 <script setup>
 import Button from 'primevue/button';
-import Card from 'primevue/card';
 import Column from 'primevue/column';
 import DataTable from 'primevue/datatable';
 import AppDialog from '@/app/components/layout/AppDialog.vue';
@@ -182,13 +181,10 @@ const tablePlans = computed(() =>
 <template>
     <div class="medical-form-block" :class="{ 'is-book': isBook }">
         <div class="medical-form-block__header">
-            <div>
-                <h3 class="medical-form-block__title">Plan de traitement</h3>
-                <p v-if="!isBook" class="medical-form-block__subtitle">Planifier les actes et priorités</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <Button icon="pi pi-plus" label="Ajouter" size="small" outlined @click="openAddDialog" />
-                <Button label="Sauvegarder" icon="pi pi-save" :loading="saving" @click="emit('save')" />
+            <h3 class="medical-form-block__title">Plan de traitement</h3>
+            <div class="flex items-center gap-1">
+                <Button icon="pi pi-plus" label="Ajouter" size="small" text @click="openAddDialog" />
+                <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
             </div>
         </div>
 
@@ -210,31 +206,20 @@ const tablePlans = computed(() =>
                         </span>
                     </template>
                     <template #content="slotProps">
-                        <Card class="mt-4">
-                            <template #title>
-                                {{ slotProps.item.status }}
-                            </template>
-                            <template #subtitle>
-                                {{ slotProps.item.date }}
-                            </template>
-                            <template #content>
-                                <p class="text-sm text-surface-600 dark:text-surface-300">
-                                    {{ slotProps.item.description }}
-                                </p>
-                                <div class="mt-4 flex items-center gap-2">
-                                    <Button label="Modifier" text @click="openEditDialog(sortedPlans[slotProps.index], slotProps.item.originalIndex)" />
-                                    <Button label="Supprimer" text severity="danger" @click="removePlan(slotProps.item.originalIndex)" />
-                                </div>
-                            </template>
-                        </Card>
+                        <div class="py-2">
+                            <h4 class="dossier-section-label">{{ slotProps.item.status }}</h4>
+                            <p>{{ slotProps.item.date }}</p>
+                            <p>{{ slotProps.item.description }}</p>
+                            <div class="mt-2 flex items-center gap-2">
+                                <Button label="Modifier" text size="small" @click="openEditDialog(sortedPlans[slotProps.index], slotProps.item.originalIndex)" />
+                                <Button label="Supprimer" text size="small" severity="danger" @click="removePlan(slotProps.item.originalIndex)" />
+                            </div>
+                        </div>
                     </template>
                 </Timeline>
 
-                <div v-else class="rounded-xl border border-surface-200 dark:border-surface-700 overflow-hidden">
-                    <div class="px-4 py-3 bg-surface-50 dark:bg-surface-800/40 border-b border-surface-200 dark:border-surface-700">
-                        <h4 class="text-sm font-semibold text-surface-700 dark:text-surface-200">Vue table</h4>
-                    </div>
-                    <DataTable :value="tablePlans" dataKey="planIndex" class="rounded-none" size="small">
+                <div v-else class="overflow-x-auto">
+                    <DataTable :value="tablePlans" dataKey="planIndex" size="small">
                         <Column field="status" header="Type" />
                         <Column field="formattedDate" header="Date prévue" />
                         <Column field="descriptionDisplay" header="Description" />

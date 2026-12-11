@@ -1047,6 +1047,7 @@ const retryLoad = async () => {
                                     @add-allergy="() => (showAllergyDialog = true)"
                                     @delete-antecedent="handleDeleteAntecedent"
                                     @delete-allergy="handleDeleteAllergy"
+                                    @open-rdv="showRdvDialog = true"
                                 />
                             </div>
                         </template>
@@ -1076,7 +1077,7 @@ const retryLoad = async () => {
 
                         <template #entretien>
                             <div data-tour="consultations-form.section.entretien">
-                                <EntretienVerbalForm v-model="data.entretien" :saving="saving.entretien" :patient-sex="data.patient?.sexe" @save="saveEntretienSection" @open-rdv="showRdvDialog = true" />
+                                <EntretienVerbalForm v-model="data.entretien" :saving="saving.entretien" :patient-sex="data.patient?.sexe" @save="saveEntretienSection" />
                             </div>
                         </template>
 

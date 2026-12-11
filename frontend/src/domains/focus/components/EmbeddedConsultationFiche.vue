@@ -14,6 +14,7 @@ import EntretienVerbalForm from '@/domains/clinical-record/components/EntretienV
 import ExamensFicheForm from '@/domains/clinical-record/components/ExamensFicheForm.vue';
 import FicheBilansForm from '@/domains/clinical-record/components/FicheBilansForm.vue';
 import FicheDocumentsForm from '@/domains/clinical-record/components/FicheDocumentsForm.vue';
+import FichePatientInfoSection from '@/domains/clinical-record/components/FichePatientInfoSection.vue';
 import FichePlanTraitementForm from '@/domains/clinical-record/components/FichePlanTraitementForm.vue';
 import FicheSyntheseForm from '@/domains/clinical-record/components/FicheSyntheseForm.vue';
 import SeancesSection from '@/domains/clinical-record/components/SeancesSection.vue';
@@ -70,6 +71,7 @@ const showAllergyDialog = ref(false);
 const showRdvDialog = ref(false);
 const _isIndicatorFloating = ref(false);
 const isMedecinOptionalOnCreation = ref(false);
+const hidePatientPhoneForMedecins = ref(false);
 const ficheFormSimplifie = ref(false);
 const showDiagnosticPositifInConsultation = ref(true);
 const isClotureProcessing = ref(false);
@@ -79,6 +81,7 @@ const traitementTypeOptions = ref(['Urgence', 'Dentaires', 'Parodontaux', 'Ortho
 const allergyTypeOptions = ref(['Médicamenteuses', 'Alimentaires', 'Environnementales', 'Autres']);
 const antecedentTypeOptions = ref(['Personnel', 'Familial', 'Médical']);
 const isSimplifiedFicheFormEnabled = computed(() => ficheFormSimplifie.value === true);
+const shouldHidePatientPhoneForMedecin = computed(() => Boolean(auth.user?.roles?.includes('ROLE_MEDECIN')) && !auth.user?.roles?.includes('ROLE_ADMIN') && hidePatientPhoneForMedecins.value);
 
 const {
     loading,
@@ -200,7 +203,7 @@ const isReadonly = computed(() => props.readonly);
 
 const isSectionInteractionLocked = (sectionId) => {
     if (!isReadonly.value) return false;
-    return !['devis', 'seances', 'consult'].includes(sectionId);
+    return !['infos', 'devis', 'seances', 'consult'].includes(sectionId);
 };
 
 const notifyOrdonnancesChanged = () => {
@@ -259,6 +262,8 @@ const isSectionFilled = (id) => {
             return hasValue([data.devis?.date, data.devis?.services]);
         case 'seances':
             return hasValue(data.sessions);
+        case 'infos':
+            return hasValue(data.patient?.nom || data.patient?.prenom);
         case 'consult':
             return hasValue([
                 data.consultation?.type,
@@ -287,6 +292,15 @@ const sections = computed(() => {
     const syntheseDirty = Boolean(dirty.entretien || dirty.examens || dirty.documents || dirty.bilans || dirty.planTraitement);
     const syntheseStatus = syntheseSaving ? 'saving' : syntheseDirty ? 'dirty' : 'saved';
     const syntheseStatusLabel = syntheseSaving ? 'Sauvegarde...' : syntheseDirty ? 'Modifie' : 'Sauvegarde';
+
+    const patientInfoSection = {
+        id: 'infos',
+        label: 'Informations patient',
+        filled: isSectionFilled('infos'),
+        status: 'readonly',
+        statusLabel: 'Lecture seule',
+        saveDisabled: true
+    };
 
     const baseSections = [
         {
@@ -374,6 +388,7 @@ const sections = computed(() => {
 
     if (isSimplifiedFicheFormEnabled.value) {
         return [
+            patientInfoSection,
             baseSections[0],
             {
                 id: 'synthese',
@@ -389,7 +404,7 @@ const sections = computed(() => {
         ];
     }
 
-    return [baseSections[0], ...detailedSections, ...baseSections.slice(1)];
+    return [patientInfoSection, baseSections[0], ...detailedSections, ...baseSections.slice(1)];
 });
 
 const saveSyntheseSection = async ({ silent = false } = {}) => {
@@ -405,6 +420,7 @@ const loadConsultationPolicy = async () => {
     try {
         const settings = await fetchPublicGeneralSettings(token);
         isMedecinOptionalOnCreation.value = settings?.requireMedecinOnConsultationCreation === false;
+        hidePatientPhoneForMedecins.value = settings?.hidePatientPhoneForMedecins === true;
         ficheFormSimplifie.value = settings?.ficheFormSimplifie === true;
         showDiagnosticPositifInConsultation.value = settings?.showDiagnosticPositifInConsultation !== false;
         soinsList.value = normalizeSoinList(settings?.soinsList);
@@ -414,6 +430,7 @@ const loadConsultationPolicy = async () => {
         antecedentTypeOptions.value = Array.isArray(settings?.antecedentTypes) && settings.antecedentTypes.length ? settings.antecedentTypes : antecedentTypeOptions.value;
     } catch (_) {
         isMedecinOptionalOnCreation.value = false;
+        hidePatientPhoneForMedecins.value = false;
         ficheFormSimplifie.value = false;
         showDiagnosticPositifInConsultation.value = true;
         soinsList.value = [...defaultSoinList];
@@ -956,26 +973,17 @@ defineExpose({
 <template>
     <div class="min-h-0 lg:min-h-[32rem]">
         <ConfirmDialog />
-        <div v-if="!pageLoading && !loadErrorMessage" class="relative space-y-5">
+        <div v-if="!pageLoading && !loadErrorMessage" class="relative">
             <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/60 dark:bg-surface-900/60 backdrop-blur-[1px]">
                 <div class="flex items-center gap-2 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 px-4 py-2 text-sm font-medium text-surface-700 dark:text-surface-100 shadow">
                     <i class="pi pi-spin pi-spinner"></i>
                     Clôture en cours...
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 border border-surface-200/60 dark:border-surface-700/60 bg-surface-0 dark:bg-surface-800/70 px-3 py-3 shadow-sm sm:px-4">
-                <div class="flex min-w-0 items-center gap-2 sm:gap-3">
-                    <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary-500/10 text-primary-600 dark:bg-primary-500/20 dark:text-primary-300">
-                        <i class="pi pi-file-edit text-sm"></i>
-                    </div>
-
-                    <div class="min-w-0 leading-tight">
-                        <h3 class="truncate text-base font-semibold text-surface-900 dark:text-surface-50">Fiche médicale</h3>
-                        <span class="text-xs text-surface-500 dark:text-surface-400"> Mode focus </span>
-                    </div>
-
-                    <!-- Status -->
-                    <Tag :value="isReadonly ? 'Terminée' : 'En cours'" :severity="isReadonly ? 'success' : 'info'" class="ml-1 shrink-0 sm:ml-2" />
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200/70 bg-surface-0 px-3 py-2 dark:border-surface-700/70 dark:bg-surface-900 sm:px-4">
+                <div class="flex min-w-0 items-center gap-2">
+                    <h3 class="truncate text-sm font-semibold text-surface-900 dark:text-surface-50">Fiche médicale</h3>
+                    <Tag :value="isReadonly ? 'Terminée' : 'En cours'" :severity="isReadonly ? 'success' : 'info'" class="shrink-0" />
                 </div>
 
                 <!-- Right -->
@@ -996,12 +1004,24 @@ defineExpose({
                 </div>
             </div>
 
-            <div class="border border-surface-200/60 dark:border-surface-700/60 bg-surface-0 dark:bg-surface-800/70 shadow-sm space-y-0" :class="isClotureProcessing ? 'pointer-events-none opacity-80' : ''" style="margin-top: 0px !important">
+            <div :class="isClotureProcessing ? 'pointer-events-none opacity-80' : ''">
                 <div v-if="isReadonly" class="border-b border-amber-200/80 bg-amber-50/90 px-5 py-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
                     <i class="pi pi-lock text-amber-600 dark:text-amber-400" /> Cette consultation a été cloturée.
                 </div>
                 <div :class="isReadonly ? 'opacity-95' : ''">
                     <SectionSwitcher v-model="activeSection" :sections="sections" :mode="switcherMode" :init-key="sectionInitKey">
+                        <template #infos>
+                            <FichePatientInfoSection
+                                :patient="data.patient"
+                                :hide-phone="shouldHidePatientPhoneForMedecin"
+                                @add-antecedent="showAntecedentDialog = true"
+                                @add-allergy="showAllergyDialog = true"
+                                @delete-antecedent="handleDeleteAntecedent"
+                                @delete-allergy="handleDeleteAllergy"
+                                @open-rdv="showRdvDialog = true"
+                            />
+                        </template>
+
                         <template #consult>
                             <div :class="isSectionInteractionLocked('consult') ? 'pointer-events-none select-none' : ''">
                                 <ConsultationEnCoursForm
@@ -1059,7 +1079,7 @@ defineExpose({
 
                         <template #entretien>
                             <div :class="isSectionInteractionLocked('entretien') ? 'pointer-events-none select-none' : ''">
-                                <EntretienVerbalForm v-model="data.entretien" :saving="saving.entretien" :patient-sex="data.patient?.sexe" @save="saveEntretienSection" @open-rdv="showRdvDialog = true" />
+                                <EntretienVerbalForm v-model="data.entretien" :saving="saving.entretien" :patient-sex="data.patient?.sexe" @save="saveEntretienSection" />
                             </div>
                         </template>
 

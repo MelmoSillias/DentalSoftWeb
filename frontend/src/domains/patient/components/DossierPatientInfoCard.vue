@@ -37,6 +37,10 @@ const props = defineProps({
     consultationReadonly: {
         type: Boolean,
         default: false
+    },
+    showAppointmentAction: {
+        type: Boolean,
+        default: false
     }
 });
 
@@ -159,6 +163,13 @@ const handlePhotoChange = (event) => {
                 <div class="min-w-0">
                     <h2 class="dossier-patient-info-card__name">{{ patient.nom }} {{ patient.prenom }}</h2>
                     <p class="dossier-patient-info-card__dossier-no">{{ patient.numeroDossier }}</p>
+                </div>
+            </div>
+
+            <div v-if="showAppointmentAction" class="dossier-section-block">
+                <div class="flex items-center justify-between gap-3">
+                    <h4 class="dossier-section-label mb-0">Prochain rendez-vous</h4>
+                    <Button icon="pi pi-calendar-plus" label="Créer" size="small" class="shrink-0" @click="emit('new-rdv')" />
                 </div>
             </div>
 

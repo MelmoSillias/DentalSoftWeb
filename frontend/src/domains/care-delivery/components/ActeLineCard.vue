@@ -44,8 +44,6 @@ const soinOptions = computed(() =>
     }))
 );
 
-const cardClasses = 'border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800';
-
 const dentSelection = computed(() => normalizeDentList(props.acte?.dent));
 
 const acteTotal = computed(() => (Number(props.acte?.quantite) || 0) * (Number(props.acte?.prix) || 0));
@@ -110,7 +108,7 @@ const onSoinTypeChange = (value) => {
 </script>
 
 <template>
-    <div class="rounded-xl border p-4 shadow-sm hover:shadow-md transition-all" :class="cardClasses">
+    <div class="dossier-section-block">
         <div v-if="showHeader" class="flex items-center justify-between mb-4">
             <div class="flex items-center gap-2 flex-wrap">
                 <span class="flex items-center justify-center w-6 h-6 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 text-sm font-bold">

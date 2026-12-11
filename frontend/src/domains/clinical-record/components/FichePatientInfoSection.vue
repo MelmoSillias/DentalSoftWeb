@@ -1,8 +1,7 @@
 <script setup>
 import Button from 'primevue/button';
-import Tag from 'primevue/tag';
 
-const _props = defineProps({
+defineProps({
     patient: {
         type: Object,
         default: () => ({})
@@ -13,112 +12,79 @@ const _props = defineProps({
     }
 });
 
-const emit = defineEmits(['add-antecedent', 'add-allergy', 'delete-antecedent', 'delete-allergy']);
-
-const handleDeleteAntecedent = (item) => emit('delete-antecedent', item);
-const handleDeleteAllergy = (item) => emit('delete-allergy', item);
+const emit = defineEmits(['add-antecedent', 'add-allergy', 'delete-antecedent', 'delete-allergy', 'open-rdv']);
 </script>
 
 <template>
-    <div class="rounded-2xl border border-surface-200/50 dark:border-surface-700/50 bg-gradient-to-br from-surface-0 to-surface-50/80 dark:from-surface-800 dark:to-surface-900/80 p-6 shadow-sm">
-        <div class="flex items-center justify-between mb-6 pb-4 border-b border-surface-100 dark:border-surface-700">
-            <div class="flex items-center gap-3">
-                <div class="p-2.5 rounded-xl bg-primary-500/10 dark:bg-primary-500/20">
-                    <i class="pi pi-user text-primary-600 dark:text-primary-400 text-xl"></i>
-                </div>
-                <div>
-                    <h3 class="text-xl font-bold text-surface-900 dark:text-surface-50">Informations du patient</h3>
-                    <p class="text-sm text-surface-500 dark:text-surface-400 mt-1">Dossier personnel et antecedents</p>
-                </div>
-            </div>
-            <div class="flex items-center gap-2">
-                <Button icon="pi pi-plus" label="Allergie" size="small" outlined class="rounded-xl" @click="emit('add-allergy')" />
-                <Button icon="pi pi-plus" label="Antecedent" size="small" outlined class="rounded-xl" @click="emit('add-antecedent')" />
+    <div class="medical-form-block">
+        <div class="medical-form-block__header">
+            <h3 class="medical-form-block__title">Informations patient</h3>
+            <div class="flex items-center gap-1">
+                <Button icon="pi pi-plus" label="Allergie" size="small" text @click="emit('add-allergy')" />
+                <Button icon="pi pi-plus" label="Antécédent" size="small" text @click="emit('add-antecedent')" />
             </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="space-y-4">
-                <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-700/30">
-                    <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-blue-500/10">
-                        <i class="pi pi-id-card text-blue-500"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-surface-500 dark:text-surface-400">Nom complet</p>
-                        <p class="text-lg font-semibold text-surface-900 dark:text-surface-100">{{ patient.prenom }} {{ patient.nom }}</p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-700/30">
-                    <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-emerald-500/10">
-                        <i class="pi pi-calendar text-emerald-500"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-surface-500 dark:text-surface-400">Date de naissance</p>
-                        <p class="text-lg font-semibold text-surface-900 dark:text-surface-100">
-                            {{ patient.dateNaissance || '—' }}
-                        </p>
-                    </div>
-                </div>
+        <div class="medical-form-block__body">
+            <div class="dossier-field-row">
+                <span class="dossier-field-row__label">Nom complet</span>
+                <span class="dossier-field-row__value">{{ patient.prenom }} {{ patient.nom }}</span>
             </div>
-            <div class="space-y-4">
-                <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-700/30">
-                    <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-amber-500/10">
-                        <i class="pi pi-phone text-amber-500"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-surface-500 dark:text-surface-400">Telephone</p>
-                        <p class="text-lg font-semibold text-surface-900 dark:text-surface-100">
-                            {{ hidePhone ? "Masqué par l'administrateur" : patient.telephone || '—' }}
-                        </p>
-                    </div>
-                </div>
-                <div class="flex items-center gap-3 p-3 rounded-xl bg-surface-50 dark:bg-surface-700/30">
-                    <div class="flex items-center justify-center w-10 h-10 rounded-lg bg-cyan-500/10">
-                        <i class="pi pi-map-marker text-cyan-500"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm text-surface-500 dark:text-surface-400">Adresse</p>
-                        <p class="text-lg font-semibold text-surface-900 dark:text-surface-100">
-                            {{ patient.adresse || '—' }}
-                        </p>
-                    </div>
-                </div>
+            <div class="dossier-field-row">
+                <span class="dossier-field-row__label">Date de naissance</span>
+                <span class="dossier-field-row__value">{{ patient.dateNaissance || '—' }}</span>
             </div>
-        </div>
-
-        <div class="mt-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <h4 class="font-semibold text-surface-900 dark:text-surface-100">Antecedents</h4>
-                    <Button icon="pi pi-plus" text rounded severity="secondary" @click="emit('add-antecedent')" />
-                </div>
-                <div v-if="patient.antecedents?.length" class="space-y-2">
-                    <div v-for="item in patient.antecedents" :key="item.id" class="flex items-start justify-between gap-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-800">
-                        <div>
-                            <Tag :value="item.type || 'Antecedent'" class="mb-1" />
-                            <div class="text-sm text-surface-700 dark:text-surface-300">{{ item.description || '—' }}</div>
-                        </div>
-                        <Button icon="pi pi-trash" text rounded severity="danger" @click="handleDeleteAntecedent(item)" />
-                    </div>
-                </div>
-                <div v-else class="text-sm text-surface-500 dark:text-surface-400">Aucun antecedent.</div>
+            <div class="dossier-field-row">
+                <span class="dossier-field-row__label">Téléphone</span>
+                <span class="dossier-field-row__value">{{ hidePhone ? "Masqué par l'administrateur" : patient.telephone || '—' }}</span>
+            </div>
+            <div class="dossier-field-row">
+                <span class="dossier-field-row__label">Adresse</span>
+                <span class="dossier-field-row__value">{{ patient.adresse || '—' }}</span>
             </div>
 
-            <div class="rounded-xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/30 p-4">
-                <div class="flex items-center justify-between mb-3">
-                    <h4 class="font-semibold text-surface-900 dark:text-surface-100">Allergies</h4>
-                    <Button icon="pi pi-plus" text rounded severity="secondary" @click="emit('add-allergy')" />
+            <div class="dossier-section-block">
+                <div class="flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h4 class="dossier-section-label mb-0">Prochain rendez-vous</h4>
+                        <p class="dossier-state__text" style="text-align: left">Créer un rendez-vous pour ce patient.</p>
+                    </div>
+                    <Button icon="pi pi-calendar-plus" label="Créer" size="small" class="shrink-0" @click="emit('open-rdv')" />
                 </div>
-                <div v-if="patient.allergies?.length" class="space-y-2">
-                    <div v-for="item in patient.allergies" :key="item.id" class="flex items-start justify-between gap-2 p-3 rounded-lg bg-surface-0 dark:bg-surface-800">
-                        <div>
-                            <Tag :value="item.libelle || 'Allergie'" severity="info" class="mb-1" />
-                            <div class="text-sm text-surface-700 dark:text-surface-300">{{ item.description || '—' }}</div>
+            </div>
+
+            <div class="dossier-section-block">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <h4 class="dossier-section-label mb-0">Antécédents</h4>
+                    <Button icon="pi pi-plus" label="Ajouter" size="small" text @click="emit('add-antecedent')" />
+                </div>
+                <div v-if="patient.antecedents?.length">
+                    <div v-for="item in patient.antecedents" :key="item.id" class="dossier-list-item">
+                        <div class="min-w-0">
+                            <div class="font-medium" style="font-size: var(--page-section-subtitle-size); color: var(--text-color)">{{ item.type || 'Antécédent' }}</div>
+                            <div style="font-size: var(--page-kpi-meta-size); color: var(--text-color-secondary)">{{ item.description || '—' }}</div>
                         </div>
-                        <Button icon="pi pi-trash" text rounded severity="danger" @click="handleDeleteAllergy(item)" />
+                        <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="emit('delete-antecedent', item)" />
                     </div>
                 </div>
-                <div v-else class="text-sm text-surface-500 dark:text-surface-400">Aucune allergie.</div>
+                <p v-else class="dossier-state__text" style="text-align: left">Aucun antécédent. Ajoutez-en un si le patient en signale.</p>
+            </div>
+
+            <div class="dossier-section-block">
+                <div class="flex items-center justify-between gap-2 mb-1">
+                    <h4 class="dossier-section-label mb-0">Allergies</h4>
+                    <Button icon="pi pi-plus" label="Ajouter" size="small" text @click="emit('add-allergy')" />
+                </div>
+                <div v-if="patient.allergies?.length">
+                    <div v-for="item in patient.allergies" :key="item.id" class="dossier-list-item">
+                        <div class="min-w-0">
+                            <div class="font-medium" style="font-size: var(--page-section-subtitle-size); color: var(--text-color)">{{ item.libelle || 'Allergie' }}</div>
+                            <div style="font-size: var(--page-kpi-meta-size); color: var(--text-color-secondary)">{{ item.description || '—' }}</div>
+                        </div>
+                        <Button icon="pi pi-trash" severity="danger" text rounded size="small" @click="emit('delete-allergy', item)" />
+                    </div>
+                </div>
+                <p v-else class="dossier-state__text" style="text-align: left">Aucune allergie. Ajoutez-en une si le patient en signale.</p>
             </div>
         </div>
     </div>

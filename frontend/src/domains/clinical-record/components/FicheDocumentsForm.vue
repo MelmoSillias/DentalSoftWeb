@@ -391,13 +391,10 @@ onBeforeUnmount(() => {
 <template>
     <div class="medical-form-block" :class="[props.compact ? 'medical-form-block--compact' : '', { 'is-book': isBook }]">
         <div class="medical-form-block__header">
-            <div>
-                <h3 class="medical-form-block__title">Images & Documents</h3>
-                <p v-if="!isBook" class="medical-form-block__subtitle">Pièces jointes du dossier</p>
-            </div>
-            <div class="flex items-center gap-2">
-                <Button icon="pi pi-plus" label="Ajouter" size="small" outlined @click="openAddDialog" />
-                <Button label="Sauvegarder" icon="pi pi-save" :loading="saving" @click="emit('save')" />
+            <h3 class="medical-form-block__title">Images et documents</h3>
+            <div class="flex items-center gap-1">
+                <Button icon="pi pi-plus" label="Ajouter" size="small" text @click="openAddDialog" />
+                <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
             </div>
         </div>
 
