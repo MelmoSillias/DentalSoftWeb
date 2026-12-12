@@ -26,6 +26,10 @@ const props = defineProps({
     minimalDesign: {
         type: Boolean,
         default: false
+    },
+    saveDisabled: {
+        type: Boolean,
+        default: false
     }
 });
 
@@ -36,9 +40,9 @@ const status = computed(() => {
     const primary = 'var(--p-primary-500, #0ea5e9)';
     const warn = 'var(--p-amber-500, #f59e0b)';
     const muted = 'var(--p-surface-500, #9ca3af)';
-    if (props.savingCount > 0) return { tone: primary, text: 'Enregistrement en cours...' };
-    if (dirty) return { tone: warn, text: 'Modifications non sauvegardées' };
-    return { tone: muted, text: 'Aucune modification' };
+    if (props.savingCount > 0) return { tone: primary, text: 'Enregistrement en cours...', shortText: 'Sauvegarde…', icon: 'pi pi-spin pi-spinner' };
+    if (dirty) return { tone: warn, text: 'Modifications non sauvegardées', shortText: 'À enregistrer', icon: 'pi pi-pencil' };
+    return { tone: muted, text: 'Aucune modification', shortText: props.lastSavedAt ? 'Enregistré' : 'À jour', icon: 'pi pi-check' };
 });
 
 const lastSavedText = computed(() => {
@@ -56,26 +60,12 @@ const wrapperClass = computed(() => {
 
 <!-- SaveIndicator.vue -->
 <template>
-    <div v-if="minimalDesign" class="flex items-center gap-3">
-        <!-- Status dot -->
-        <div class="flex items-center gap-2 text-sm">
-            <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: status.tone }"></span>
-
-            <span class="text-surface-700 dark:text-surface-300 font-medium">
-                {{ status.text }}
-            </span>
-        </div>
-
-        <!-- Saving spinner -->
-        <i v-if="savingCount > 0" class="pi pi-spin pi-spinner text-primary-500 text-sm"></i>
-
-        <!-- Last saved -->
-        <span class="text-xs text-surface-500 dark:text-surface-400">
-            {{ lastSavedText }}
+    <div v-if="minimalDesign" class="flex items-center gap-1">
+        <span role="status" class="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-surface-100 px-2 py-1 text-xs font-medium text-surface-700 dark:bg-surface-800 dark:text-surface-200" :title="`${status.text} · ${lastSavedText}`">
+            <i :class="status.icon" :style="{ color: status.tone }" aria-hidden="true"></i>
+            {{ status.shortText }}
         </span>
-
-        <!-- Save button (icon only) -->
-        <Button icon="pi pi-save" text rounded size="small" :disabled="savingCount > 0 || !dirtySections.length" @click="emit('save-all')" />
+        <Button icon="pi pi-save" text rounded size="small" aria-label="Enregistrer tout" v-tooltip.bottom="'Enregistrer tout'" :disabled="saveDisabled || savingCount > 0 || !dirtySections.length" @click="emit('save-all')" />
     </div>
 
     <div v-else class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2" :class="wrapperClass">
@@ -97,7 +87,7 @@ const wrapperClass = computed(() => {
                 <span class="hidden sm:inline">Auto-sauvegarde</span>
                 <ToggleSwitch :modelValue="autoSaveEnabled" @update:modelValue="(value) => emit('update:autoSaveEnabled', value)" />
             </label>
-            <Button label="Enregistrer tout" icon="pi pi-save" size="small" severity="secondary" outlined :loading="savingCount > 0" :disabled="savingCount > 0 || !dirtySections.length" @click="emit('save-all')" />
+            <Button label="Enregistrer tout" icon="pi pi-save" size="small" severity="secondary" outlined :loading="savingCount > 0" :disabled="saveDisabled || savingCount > 0 || !dirtySections.length" @click="emit('save-all')" />
         </div>
     </div>
 </template>

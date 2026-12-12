@@ -49,6 +49,10 @@ const props = defineProps({
     patient: {
         type: Object,
         default: null
+    },
+    headerActionsTarget: {
+        type: Object,
+        default: null
     }
 });
 
@@ -95,7 +99,7 @@ const {
     saving,
     dirty,
     lastSavedAt,
-    autoSaveEnabled,
+
     savingCount,
     dirtySectionsList,
     loadData,
@@ -214,12 +218,6 @@ const infoPatient = computed(() => {
     };
 });
 
-const allergiesSummary = computed(() =>
-    (data.patient?.allergies || [])
-        .map((item) => item?.libelle)
-        .filter(Boolean)
-        .join(', ')
-);
 const isMedecinUser = computed(() => Boolean(auth.user?.roles?.includes('ROLE_MEDECIN')));
 const isReadonly = computed(() => props.readonly);
 
@@ -1002,30 +1000,12 @@ defineExpose({
                     Clôture en cours...
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-surface-200 px-3 py-2 dark:border-surface-700 sm:px-4">
-                <div class="flex min-w-0 flex-1 items-center gap-2 text-sm">
-                    <template v-if="allergiesSummary">
-                        <i class="pi pi-exclamation-triangle shrink-0 text-red-600 dark:text-red-400" aria-hidden="true"></i>
-                        <span class="shrink-0 font-semibold text-red-700 dark:text-red-300">Allergies</span>
-                        <span class="truncate text-surface-700 dark:text-surface-200" :title="allergiesSummary">{{ allergiesSummary }}</span>
-                    </template>
-                    <span v-else class="text-surface-500 dark:text-surface-400">Aucune allergie connue</span>
-                </div>
-
-                <div class="flex items-center gap-1">
-                    <SaveIndicator
-                        v-if="!isReadonly"
-                        minimalDesign
-                        v-model:auto-save-enabled="autoSaveEnabled"
-                        :loading="loading || isClotureProcessing"
-                        :saving-count="savingCount"
-                        :last-saved-at="lastSavedAt"
-                        :dirty-sections="dirtySectionsList"
-                        @save-all="() => saveAll({ silent: false })"
-                    />
+            <Teleport v-if="headerActionsTarget" :to="headerActionsTarget">
+                <div class="flex items-center gap-1 border-l border-surface-200 pl-1 dark:border-surface-700 lg:pl-2">
+                    <SaveIndicator v-if="!isReadonly" minimal-design :save-disabled="isClotureProcessing" :saving-count="savingCount" :last-saved-at="lastSavedAt" :dirty-sections="dirtySectionsList" @save-all="() => saveAll({ silent: false })" />
                     <Button icon="pi pi-print" severity="secondary" text rounded size="small" aria-label="Imprimer la fiche" v-tooltip.bottom="'Imprimer la fiche'" :disabled="isClotureProcessing" @click="handlePrintFiche" />
                 </div>
-            </div>
+            </Teleport>
 
             <div :class="isClotureProcessing ? 'pointer-events-none opacity-80' : ''">
                 <div v-if="isReadonly" class="flex items-center gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2 text-sm text-surface-600 dark:border-surface-700 dark:bg-surface-800/60 dark:text-surface-300">

@@ -49,6 +49,7 @@ const newestFirstMedecin = ref(false);
 const queueItemRefs = ref({});
 const isMobileLayout = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 1023.98px)').matches);
 const queueDrawerVisible = ref(false);
+const headerActionsTarget = ref(null);
 const invoiceMenu = ref(null);
 const invoiceMenuConsultation = ref(null);
 
@@ -230,43 +231,46 @@ watch(
 
 <template>
     <div class="flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
-        <!-- Mobile : barre de contexte -->
-        <div v-if="isMobileLayout" class="focus-panel flex shrink-0 items-center gap-2 px-2 py-1.5">
-            <button type="button" class="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-surface-200 px-3 text-sm font-medium text-surface-700 dark:border-surface-700 dark:text-surface-200" @click="queueDrawerVisible = true">
-                <i class="pi pi-list text-xs" aria-hidden="true"></i>
-                File
-                <span class="tabular-nums text-surface-500">{{ queueStats.pending }}</span>
-            </button>
-
-            <div class="min-w-0 flex-1 px-1">
-                <template v-if="currentConsultation">
-                    <p class="truncate text-sm font-semibold text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</p>
-                    <p class="truncate text-xs text-surface-500">
-                        <span class="tabular-nums">{{ formatTime(currentConsultation.createdAt) }}</span> · {{ medecinLabel(currentConsultation) }}
-                    </p>
-                </template>
-                <p v-else class="text-sm text-surface-500">Aucune consultation</p>
-            </div>
-
-            <Button v-if="currentConsultation" icon="pi pi-times" severity="secondary" text rounded class="!h-11 !w-11 shrink-0" aria-label="Fermer la consultation" @click="emit('clear-selection')" />
-        </div>
-
         <!-- Espace consultation -->
-        <main class="focus-panel mt-2 flex min-h-0 flex-1 flex-col overflow-hidden lg:mt-0">
-            <header v-if="currentConsultation && !isMobileLayout" class="flex shrink-0 items-center justify-between gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
-                <div class="min-w-0">
-                    <h2 class="break-words text-lg font-semibold leading-snug text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</h2>
-                    <p class="mt-0.5 truncate text-sm text-surface-500 dark:text-surface-400">
+        <main class="focus-panel flex min-h-0 flex-1 flex-col overflow-hidden">
+            <header v-if="currentConsultation || isMobileLayout" class="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-surface-200 px-2 py-1.5 dark:border-surface-700 sm:flex-nowrap lg:gap-x-4 lg:px-4 lg:py-2">
+                <button
+                    v-if="isMobileLayout"
+                    type="button"
+                    class="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-surface-200 px-3 text-sm font-medium text-surface-700 dark:border-surface-700 dark:text-surface-200"
+                    @click="queueDrawerVisible = true"
+                >
+                    <i class="pi pi-list text-xs" aria-hidden="true"></i>
+                    File
+                    <span class="tabular-nums text-surface-500">{{ queueStats.pending }}</span>
+                </button>
+
+                <div v-if="currentConsultation" class="min-w-0 flex-1 basis-32 sm:basis-auto">
+                    <h2 class="!m-0 truncate text-lg font-semibold leading-snug text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</h2>
+                    <p class="!m-0 truncate text-xs leading-tight text-surface-500 dark:text-surface-400 lg:text-sm">
                         <span class="tabular-nums">{{ formatTime(currentConsultation.createdAt) }}</span>
                         · {{ medecinLabel(currentConsultation) }}
-                        <template v-if="currentConsultation.motif"> · {{ currentConsultation.motif }}</template>
+                        <template v-if="!isMobileLayout && currentConsultation.motif"> · {{ currentConsultation.motif }}</template>
                     </p>
                 </div>
-                <div class="flex shrink-0 items-center gap-2">
+                <p v-else class="!m-0 text-sm text-surface-500">Aucune consultation</p>
+
+                <div v-if="currentConsultation" class="ml-auto flex shrink-0 items-center gap-1 lg:gap-2">
                     <span class="focus-status" :class="currentConsultationClosed ? 'is-done' : 'is-pending'">
                         {{ currentConsultationClosed ? 'Terminée' : 'En cours' }}
                     </span>
-                    <Button icon="pi pi-times" severity="secondary" text rounded size="small" aria-label="Fermer la consultation" v-tooltip.bottom="'Fermer la consultation'" @click="emit('clear-selection')" />
+                    <div ref="headerActionsTarget"></div>
+                    <Button
+                        icon="pi pi-times"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        :class="{ '!h-11 !w-11': isMobileLayout }"
+                        aria-label="Fermer la consultation"
+                        v-tooltip.bottom="'Fermer la consultation'"
+                        @click="emit('clear-selection')"
+                    />
                 </div>
             </header>
 
@@ -276,6 +280,7 @@ watch(
                     :fiche-id="selectedEmbeddedFicheId"
                     :readonly="currentConsultationClosed"
                     :patient="embeddedPatient"
+                    :header-actions-target="headerActionsTarget"
                     @patient-loaded="(payload) => emit('patient-loaded', payload)"
                     @closed="emitConsultationClosed"
                 />
@@ -297,8 +302,12 @@ watch(
                     </p>
                 </div>
                 <p class="flex items-center gap-4 text-sm text-surface-500">
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-500"></span><span class="tabular-nums">{{ queueStats.pending }}</span> en attente</span>
-                    <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}</span>
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="h-2 w-2 rounded-full bg-amber-500"></span><span class="tabular-nums">{{ queueStats.pending }}</span> en attente</span
+                    >
+                    <span class="inline-flex items-center gap-1.5"
+                        ><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}</span
+                    >
                 </p>
                 <Button v-if="isMobileLayout" label="Ouvrir la file d'attente" icon="pi pi-list" class="mt-2 min-h-11" @click="queueDrawerVisible = true" />
             </div>
@@ -318,7 +327,16 @@ watch(
                         <ToggleSwitch v-model="showCompletedMedecin" />
                         <span class="hidden xl:inline">Terminées</span>
                     </label>
-                    <Button :icon="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" severity="secondary" text rounded size="small" :aria-label="sortLabel" v-tooltip.bottom="sortLabel" @click="newestFirstMedecin = !newestFirstMedecin" />
+                    <Button
+                        :icon="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'"
+                        severity="secondary"
+                        text
+                        rounded
+                        size="small"
+                        :aria-label="sortLabel"
+                        v-tooltip.bottom="sortLabel"
+                        @click="newestFirstMedecin = !newestFirstMedecin"
+                    />
                 </div>
             </div>
 
