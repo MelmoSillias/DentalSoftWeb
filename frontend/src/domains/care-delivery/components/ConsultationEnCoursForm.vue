@@ -295,7 +295,7 @@ const consultationTypes = [
 
             <div class="space-y-4" :class="readonly ? 'pointer-events-none select-none opacity-80' : ''">
                 <div>
-                    <div class="flex flex-wrap gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="flex-1 space-y-2 col-6 md:col-4">
                             <label class="text-sm font-medium text-surface-700 dark:text-surface-300 flex items-center gap-2">
                                 <i class="pi pi-id-card text-surface-400"></i>

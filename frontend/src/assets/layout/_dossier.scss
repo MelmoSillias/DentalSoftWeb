@@ -380,15 +380,109 @@
 
 .medical-form-ui.is-tabs .medical-form-block__header {
     align-items: center;
-    padding: 0 0 0.5rem;
+    gap: 0.75rem 1rem;
+    margin: 0 0 1rem;
+    padding: 0 0 0.7rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--surface-border) 85%, transparent);
     background: transparent;
 }
 
 .medical-form-ui.is-tabs .medical-form-block > .medical-form-block__header .medical-form-block__title {
     font-size: var(--page-section-subtitle-size) !important;
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
+    text-transform: none;
+}
+
+.medical-form-ui.is-tabs .medical-form-nav__item {
+    padding: 0.7rem 0.95rem;
+    font-size: var(--page-section-subtitle-size);
+}
+
+.medical-form-ui.is-tabs .dossier-section-block {
+    margin-top: 1.25rem;
+    padding-top: 1.15rem;
+}
+
+.medical-form-ui.is-tabs .dossier-section-block > .dossier-section-label,
+.medical-form-ui.is-tabs .medical-form-block__body > h4,
+.medical-form-ui.is-tabs .medical-form-block__body > h5 {
+    display: block;
+    margin-bottom: 0.7rem !important;
+}
+
+.medical-form-ui.is-tabs .space-y-1:has(> label),
+.medical-form-ui.is-tabs .space-y-2:has(> label) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.medical-form-ui.is-tabs .space-y-1:has(> label) > :not([hidden]) ~ :not([hidden]),
+.medical-form-ui.is-tabs .space-y-2:has(> label) > :not([hidden]) ~ :not([hidden]) {
+    margin-top: 0;
+}
+
+.medical-form-ui.is-tabs .space-y-1 > label,
+.medical-form-ui.is-tabs .space-y-2 > label {
+    color: var(--text-color-secondary);
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.medical-form-ui.is-tabs .grid.gap-3,
+.medical-form-ui.is-tabs .grid.gap-4,
+.medical-form-ui.is-tabs .grid.gap-6,
+.medical-form-ui.is-tabs .flex.flex-wrap.gap-4 {
+    gap: 1.1rem 1.35rem;
+}
+
+.medical-form-ui.is-tabs .space-y-4 > .flex.items-center.justify-between {
+    align-items: center;
+    gap: 1rem;
+    padding: 0.35rem 0;
+}
+
+.medical-fields {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 1rem 1.5rem;
+}
+
+@media (min-width: 768px) {
+    .medical-fields {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .medical-fields .medical-field--wide {
+        grid-column: 1 / -1;
+    }
+
+    .medical-fields--3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+.medical-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.medical-field__label {
+    color: var(--text-color-secondary);
+    font-size: var(--page-section-subtitle-size);
+    font-weight: 500;
+    line-height: 1.35;
+}
+
+.medical-field__value {
+    color: var(--text-color);
+    font-size: var(--page-section-subtitle-size);
+    font-weight: 600;
+    line-height: 1.4;
+    word-break: break-word;
 }
 
 .medical-form-ui.is-tabs .medical-form-block__subtitle {

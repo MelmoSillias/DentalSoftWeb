@@ -247,9 +247,9 @@ const _deleteAntecedent = (row) => {
 
                 <div v-if="isFemalePatient" class="dossier-section-block lg:col-span-12">
                     <h4 class="dossier-section-label">État gynécologique</h4>
-                    <div class="space-y-4">
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-surface-700 dark:text-surface-300">Allaitement</span>
+                    <div class="medical-fields medical-fields--3">
+                        <div class="medical-field">
+                            <span class="medical-field__label">Allaitement</span>
                             <SelectButton
                                 :options="yesNoOptions"
                                 optionLabel="label"
@@ -258,8 +258,8 @@ const _deleteAntecedent = (row) => {
                                 @update:modelValue="(v) => updateField('etatGynecologique', { ...form.etatGynecologique, allaitement: v })"
                             />
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-surface-700 dark:text-surface-300">Grossesse en cours</span>
+                        <div class="medical-field">
+                            <span class="medical-field__label">Grossesse en cours</span>
                             <SelectButton
                                 :options="yesNoOptions"
                                 optionLabel="label"
@@ -268,8 +268,8 @@ const _deleteAntecedent = (row) => {
                                 @update:modelValue="(v) => updateField('etatGynecologique', { ...form.etatGynecologique, grossesseEnCours: v })"
                             />
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-sm text-surface-700 dark:text-surface-300">Menstrues</span>
+                        <div class="medical-field">
+                            <span class="medical-field__label">Menstrues</span>
                             <SelectButton
                                 :options="yesNoOptions"
                                 optionLabel="label"

@@ -26,21 +26,23 @@ const emit = defineEmits(['add-antecedent', 'add-allergy', 'delete-antecedent', 
         </div>
 
         <div class="medical-form-block__body">
-            <div class="dossier-field-row">
-                <span class="dossier-field-row__label">Nom complet</span>
-                <span class="dossier-field-row__value">{{ patient.prenom }} {{ patient.nom }}</span>
-            </div>
-            <div class="dossier-field-row">
-                <span class="dossier-field-row__label">Date de naissance</span>
-                <span class="dossier-field-row__value">{{ patient.dateNaissance || '—' }}</span>
-            </div>
-            <div class="dossier-field-row">
-                <span class="dossier-field-row__label">Téléphone</span>
-                <span class="dossier-field-row__value">{{ hidePhone ? "Masqué par l'administrateur" : patient.telephone || '—' }}</span>
-            </div>
-            <div class="dossier-field-row">
-                <span class="dossier-field-row__label">Adresse</span>
-                <span class="dossier-field-row__value">{{ patient.adresse || '—' }}</span>
+            <div class="medical-fields">
+                <div class="medical-field">
+                    <span class="medical-field__label">Nom complet</span>
+                    <span class="medical-field__value">{{ patient.prenom }} {{ patient.nom }}</span>
+                </div>
+                <div class="medical-field">
+                    <span class="medical-field__label">Date de naissance</span>
+                    <span class="medical-field__value">{{ patient.dateNaissance || '—' }}</span>
+                </div>
+                <div class="medical-field">
+                    <span class="medical-field__label">Téléphone</span>
+                    <span class="medical-field__value">{{ hidePhone ? "Masqué par l'administrateur" : patient.telephone || '—' }}</span>
+                </div>
+                <div class="medical-field medical-field--wide">
+                    <span class="medical-field__label">Adresse</span>
+                    <span class="medical-field__value">{{ patient.adresse || '—' }}</span>
+                </div>
             </div>
 
             <div class="dossier-section-block">
