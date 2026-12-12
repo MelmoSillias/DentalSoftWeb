@@ -59,6 +59,12 @@ Cette séparation est appliquée à la vue d'ensemble, aux détails d'activité 
 
 Le graphique patients des détails d'activité compare les patients nouvellement inscrits **et reçus** aux patients déjà inscrits **et reçus**, plutôt que de mélanger inscriptions et visites. Le total des consultations des détails médecin additionne désormais payantes et gratuites.
 
+### Démographie des patients (administration)
+
+Dans **Rapports → Activité → Démographie des patients**, choisissez une variable à répartir et, si besoin, une seconde à croiser : tranche d’âge, sexe, statut d’inscription, profil d’assurance ou canal d’arrivée. Le tableau donne les effectifs et la part de chaque ligne dans le total ; le graphique peut être masqué ou affiché en barres empilées ou groupées.
+
+La section compte les patients distincts reçus sur la période, hors dossiers supprimés. L’âge est calculé à la fin de la période. Les seuils saisis sont les débuts des nouvelles tranches : `18, 31` donne 0–17 ans, 18–30 ans et 31 ans et plus. Une date de naissance manquante ou postérieure à la période est classée « Non renseigné ».
+
 ## Réception et rapports médecins
 
 | Ancien libellé | Nouveau libellé / contenu |

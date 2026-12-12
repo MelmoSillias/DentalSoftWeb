@@ -32,6 +32,7 @@ use App\Inventory\Infrastructure\Persistence\Doctrine\ConsommableRepository;
 use App\Patient\Domain\Entity\Patient;
 use App\Patient\Domain\Entity\PatientAssuranceProfile;
 use App\Patient\Infrastructure\Persistence\Doctrine\PatientRepository;
+use App\Reporting\Application\Service\PatientDemographics;
 use App\Reporting\Application\Service\ReportService;
 use App\Scheduling\Infrastructure\Persistence\Doctrine\RdvRepository;
 use App\Scheduling\Infrastructure\Persistence\Doctrine\SalleRepository;
@@ -104,6 +105,61 @@ class ReportPrecisionTest extends TestCase
         $singleDay = $this->report->periodicPatients(new \DateTime('2026-11-02'), new \DateTime('2026-11-02'));
         self::assertSame(1, $singleDay['newPatients']);
         self::assertSame(1, $singleDay['uniquePatientsSeen']);
+    }
+
+    public function testDemographicsCrossesDistinctPatientsSeenUsingAgeAtPeriodEnd(): void
+    {
+        $birthday = $this->patient('2026-11-01')->setSexe('Femme')->setDateNaissance(new \DateTime('2008-11-02'));
+        $minor = $this->patient()->setSexe('Homme')->setDateNaissance(new \DateTime('2008-11-03'));
+        $unknown = $this->patient()->setSexe('')->setReferencement('');
+        $assurance = (new Assurance())->setCode('TEST')->setNom('Test');
+        $birthday->setReferencement('Réseaux sociaux')->setAssuranceProfile((new PatientAssuranceProfile())->setAssurance($assurance));
+        $this->em->persist($assurance);
+        $futureBirth = $this->patient()->setSexe('Homme')->setDateNaissance(new \DateTime('2026-11-03'));
+        $deleted = $this->patient()->setDeletedAt(new \DateTime('2026-11-02'));
+        $outside = $this->patient();
+        $this->patient('2026-11-02'); // Inscrit, mais pas reçu.
+
+        foreach ([[$birthday, '2026-11-01 00:00:00'], [$birthday, '2026-11-02 23:59:59'], [$minor, '2026-11-02'],
+            [$unknown, '2026-11-02'], [$futureBirth, '2026-11-02'], [$deleted, '2026-11-02'], [$outside, '2026-11-03']] as [$patient, $date]) {
+            $this->em->persist((new Consultation())->setPatient($patient)->setCreatedAt(new \DateTime($date)));
+        }
+        $this->em->flush();
+        $from = new \DateTimeImmutable('2026-11-01 00:00:00');
+        $to = new \DateTimeImmutable('2026-11-02 23:59:59');
+        $result = $this->report->patientDemographics($from, $to, 'age', 'sex', PatientDemographics::parseAgeCuts('18, 21'));
+
+        self::assertSame(4, $result['total']);
+        self::assertSame([
+            ['label' => '0–17 ans', 'counts' => [0, 1, 0], 'total' => 1],
+            ['label' => '18–20 ans', 'counts' => [1, 0, 0], 'total' => 1],
+            ['label' => 'Non renseigné', 'counts' => [0, 1, 1], 'total' => 2],
+        ], $result['rows']);
+        self::assertSame([1, 2, 1], array_column($result['columns'], 'total'));
+        self::assertSame([
+            ['label' => 'Inscrit sur la période', 'counts' => [1], 'total' => 1],
+            ['label' => 'Inscrit avant la période', 'counts' => [3], 'total' => 3],
+        ], $this->report->patientDemographics($from, $to, 'registration', null, [])['rows']);
+        self::assertSame([
+            ['label' => 'Avec profil assurance', 'counts' => [1, 0, 0], 'total' => 1],
+            ['label' => 'Sans profil assurance', 'counts' => [0, 2, 1], 'total' => 3],
+        ], $this->report->patientDemographics($from, $to, 'insurance', 'referral', [])['rows']);
+        self::assertSame(['total' => 0, 'rows' => [], 'columns' => []],
+            $this->report->patientDemographics($to->modify('+3 days'), $to->modify('+4 days'), 'insurance', 'referral', []));
+    }
+
+    /** @dataProvider invalidAgeCuts */
+    public function testRejectsInvalidAgeCuts(string $input): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        PatientDemographics::parseAgeCuts($input);
+    }
+
+    public static function invalidAgeCuts(): iterable
+    {
+        foreach (['', '0, 18', '18, 18', '21, 18', '18.5', '121', '1,2,3,4,5,6,7,8,9,10,11'] as $input) {
+            yield [$input];
+        }
     }
 
     private function transaction(string $type, float $amount, string $status = 'validated'): Transaction

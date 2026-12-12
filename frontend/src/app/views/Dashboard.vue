@@ -13,14 +13,11 @@ import PanelDatePicker from '@/shared/ui/common/PanelDatePicker.vue';
 import DashboardQuickStats from '@/app/components/dashboard/DashboardQuickStats.vue';
 import DashboardCarouselSection from '@/app/components/dashboard/DashboardCarouselSection.vue';
 import DashboardTabsPanel from '@/app/components/dashboard/DashboardTabsPanel.vue';
-import ProfileNotificationsSection from '@/domains/auth/components/ProfileNotificationsSection.vue';
 import DoctorReportsTable from '@/domains/reporting/components/common/DoctorReportsTable.vue';
 
 const auth = useAuthStore();
 const { cards, carousels, tabs, fetchDashboard, toIsoDate, loading } = useDashboards();
-const { employee, notifications, unreadCount, notificationsLoading, fetchProfile, fetchNotifications, markNotificationsRead, markAllNotificationsRead } = useProfile();
-
-const notificationsFilter = ref('all');
+const { employee, fetchProfile } = useProfile();
 
 const filterMode = ref('date');
 const selectedDate = ref(new Date());
@@ -30,19 +27,16 @@ const selectedRange = ref([startOfMonth, new Date()]);
 const selectedPeriod = ref('month');
 const loadErrorMessage = ref('');
 
-const breadcrumbHome = { icon: 'pi pi-home', to: '/dashboard' };
-const breadcrumbItems = [{ label: 'Dashboard' }, { label: 'Tableau de bord' }];
-
 const filterOptions = [
     { label: 'Date', value: 'date' },
-    { label: 'Periode', value: 'range' }
+    { label: 'Période', value: 'range' }
 ];
 
 const periodOptions = [
     { label: '7 jours', value: 'week' },
     { label: 'Mois', value: 'month' },
     { label: 'Trimestre', value: 'quarter' },
-    { label: 'Annee', value: 'year' }
+    { label: 'Année', value: 'year' }
 ];
 
 const role = computed(() => {
@@ -468,19 +462,6 @@ const carouselSlides = computed(() => {
 const showReceptionReports = computed(() => role.value === 'reception');
 const receptionReports = computed(() => carousels.value?.doctorReports || { kpi: {}, doctors: [] });
 
-const handleFilterChange = async (filter) => {
-    notificationsFilter.value = filter;
-    await fetchNotifications(filter);
-};
-
-const handleMarkRead = async (ids) => {
-    await markNotificationsRead(ids);
-};
-
-const handleMarkAll = async () => {
-    await markAllNotificationsRead();
-};
-
 const { isGuidedTourStarting: _isGuidedTourStarting } = useGuidedTour({
     routeName: 'dashboard',
     isLoading: () => loading.value,
@@ -489,23 +470,19 @@ const { isGuidedTourStarting: _isGuidedTourStarting } = useGuidedTour({
     errorMessage: 'Impossible de lancer le tour du dashboard.'
 });
 
-watch(
-    () => [role.value, filterParams.value],
-    async () => {
-        if (!auth.token) return;
+const loadDashboard = async () => {
+    const params = filterParams.value;
+    if (!auth.token || (!params.date && (!params.from || !params.to))) return;
 
-        const params = filterParams.value;
-        if (!params.date && (!params.from || !params.to)) return;
+    loadErrorMessage.value = '';
+    try {
+        await fetchDashboard(role.value, params);
+    } catch (_) {
+        loadErrorMessage.value = 'Impossible de charger les données du tableau de bord.';
+    }
+};
 
-        try {
-            await fetchDashboard(role.value, params);
-            loadErrorMessage.value = '';
-        } catch (_) {
-            loadErrorMessage.value = 'Impossible de charger les données du dashboard.';
-        }
-    },
-    { deep: true, immediate: true }
-);
+watch([role, filterParams], loadDashboard, { immediate: true });
 
 watch(
     () => role.value,
@@ -516,94 +493,76 @@ watch(
     { immediate: true }
 );
 
-const retryLoadDashboard = async () => {
-    loadErrorMessage.value = '';
-    const params = filterParams.value;
-    if (params?.date || (params?.from && params?.to)) {
-        await fetchDashboard(role.value, params);
-    }
-    await fetchProfile();
-    await fetchNotifications(notificationsFilter.value);
-};
-
 onMounted(async () => {
     try {
         await fetchProfile();
-        await fetchNotifications(notificationsFilter.value);
-    } catch (_) {
-        loadErrorMessage.value = 'Impossible de charger les données utilisateur du dashboard.';
+    } catch {
+        // Le nom de connexion reste disponible si le profil ne peut pas être chargé.
     }
 });
 </script>
 
 <template>
-    <PageShell>
+    <PageShell class="dashboard">
         <template #header>
-            <PageHeader :title="`Bonjour, ${userLabel} 👋`" subtitle="Voici votre tableau de bord pour aujourd'hui" icon="pi pi-home" tour-id="dashboard.header" :breadcrumb-items="breadcrumbItems" :breadcrumb-home="breadcrumbHome">
+            <PageHeader :title="`Bonjour, ${userLabel}`" subtitle="Tableau de bord · Suivi de l’activité" tour-id="dashboard.header">
                 <template #actions>
-                    <div class="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto" data-tour="dashboard.filters">
-                        <SelectButton v-if="showRangeFilters" v-model="filterMode" :options="filterOptions" optionLabel="label" optionValue="value" class="shrink-0" />
-                        <div class="relative min-w-0 flex-1 sm:flex-none sm:w-52 lg:w-64" v-if="filterMode === 'date'">
-                            <DatePicker
-                                v-model="selectedDate"
-                                showIcon
-                                iconDisplay="input"
-                                dateFormat="dd/mm/yy"
-                                placeholder="Date"
-                                class="w-full rounded-xl border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800 [&_.p-datepicker]:p-3.5"
-                                :pt="{ input: 'pl-10 py-2', icon: 'left-3 top-2.5 text-surface-400' }"
-                            />
-                        </div>
-                        <div class="relative min-w-0 flex-1 sm:flex-none sm:w-56 lg:w-72" v-else-if="showRangeFilters">
-                            <PanelDatePicker v-model="selectedRange" showIcon dateFormat="dd/mm/yy" placeholder="Période" class="w-full" inputClass="rounded-xl border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800 py-2" />
-                        </div>
+                    <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto" data-tour="dashboard.filters">
+                        <SelectButton v-if="showRangeFilters" v-model="filterMode" :options="filterOptions" optionLabel="label" optionValue="value" :allow-empty="false" size="small" aria-label="Mode de sélection des dates" />
+                        <DatePicker v-if="filterMode === 'date'" v-model="selectedDate" showIcon iconDisplay="input" dateFormat="dd/mm/yy" placeholder="Date" size="small" class="w-36 max-w-full" aria-label="Date analysée" />
+                        <template v-else-if="showRangeFilters">
+                            <span id="dashboard-date-range-label" class="sr-only">Période analysée</span>
+                            <PanelDatePicker v-model="selectedRange" showIcon dateFormat="dd/mm/yy" placeholder="Période" class="w-56 max-w-full" aria-labelledby="dashboard-date-range-label" />
+                        </template>
                     </div>
                 </template>
             </PageHeader>
         </template>
 
-        <div v-if="loadErrorMessage" class="mb-6 flex min-h-[320px] flex-col items-center justify-center gap-4 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-8 dark:border-amber-800/70 dark:bg-amber-950/20">
-            <div class="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                <i class="pi pi-exclamation-triangle text-2xl"></i>
-            </div>
-            <div class="text-center">
-                <p class="text-lg font-semibold text-amber-800 dark:text-amber-200">Chargement interrompu</p>
-                <p class="text-sm text-amber-700/90 dark:text-amber-300/90">{{ loadErrorMessage }}</p>
-            </div>
-            <Button icon="pi pi-refresh" label="Réessayer" severity="warning" @click="retryLoadDashboard" />
+        <div v-if="loadErrorMessage" class="flex flex-wrap items-center gap-3 rounded-xl border border-surface-200 bg-surface-0 p-4 dark:border-surface-700 dark:bg-surface-900">
+            <p class="flex-1 text-sm" role="alert">
+                <i class="pi pi-exclamation-triangle mr-2" aria-hidden="true"></i>{{ loadErrorMessage }}
+            </p>
+            <Button icon="pi pi-refresh" label="Réessayer" severity="secondary" outlined size="small" @click="loadDashboard" />
         </div>
 
         <template v-else>
             <div data-tour="dashboard.quick-stats">
-                <DashboardQuickStats :cards="quickCards" :loading="loading" />
+                <DashboardQuickStats :cards="quickCards" :loading="loading" :skeleton-count="isReceptionRole ? 4 : 5" />
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 mb-6 md:mb-8 items-start">
-                <div class="lg:col-span-2 self-start" data-tour="dashboard.main-report">
-                    <div v-if="showReceptionReports">
-                        <DoctorReportsTable title="Rapports periodiques par medecin" :data="receptionReports" :loading="loading" :period-label="periodLabel" variant="reception" />
-                    </div>
-                    <div v-else>
-                        <DashboardCarouselSection :slides="carouselSlides" :selected-period="selectedPeriod" :period-options="periodOptions" :loading="loading" @update:selectedPeriod="selectedPeriod = $event" />
-                    </div>
+            <div class="dashboard-content">
+                <div class="min-w-0" data-tour="dashboard.main-report">
+                    <DoctorReportsTable v-if="showReceptionReports" class="dashboard-reports" :data="receptionReports" :loading="loading" :period-label="periodLabel" variant="reception" />
+                    <DashboardCarouselSection v-else v-model:selectedPeriod="selectedPeriod" :slides="carouselSlides" :period-options="periodOptions" :loading="loading" />
                 </div>
 
-                <div class="lg:col-span-1" data-tour="dashboard.tabs-panel">
+                <div class="min-w-0" data-tour="dashboard.tabs-panel">
                     <DashboardTabsPanel :role="role" :tabs="tabs" :loading="loading" />
                 </div>
-            </div>
-
-            <div data-tour="dashboard.notifications">
-                <ProfileNotificationsSection
-                    :notifications="notifications"
-                    :unread-count="unreadCount"
-                    :loading="notificationsLoading"
-                    :filter="notificationsFilter"
-                    @filter-change="handleFilterChange"
-                    @mark-read="handleMarkRead"
-                    @mark-all="handleMarkAll"
-                />
             </div>
         </template>
     </PageShell>
 </template>
+
+<style scoped>
+.dashboard {
+    container-type: inline-size;
+}
+
+.dashboard-content {
+    display: grid;
+    align-items: start;
+    gap: var(--page-content-gap);
+}
+
+.dashboard-reports {
+    box-shadow: none;
+}
+
+@container (min-width: 64rem) {
+    .dashboard-content {
+        grid-template-columns: minmax(0, 2fr) minmax(20rem, 1fr);
+    }
+}
+</style>

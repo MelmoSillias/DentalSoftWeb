@@ -17,7 +17,7 @@ function resolveRoleLabel(role) {
 
 function getRoleOverviewContent(roleLabel) {
     if (roleLabel === 'admin') {
-        return 'En tant qu administrateur, vous disposez d une vue transversale : activite clinique, encaissements, file d attente et alertes du cabinet.';
+        return 'En tant qu administrateur, vous disposez d une vue transversale : activité clinique, encaissements et file d’attente.';
     }
     if (roleLabel === 'medecin') {
         return 'En tant que medecin, la page met en avant votre activite personnelle : patients vus, consultations en cours, rendez-vous et montants generes.';
@@ -55,21 +55,12 @@ function getTabsPanelDescription(roleLabel) {
     return 'Le panneau « En attente » centralise rendez-vous, consultations, factures impayees et paiements recents. Chaque ligne propose un bouton d acces rapide vers l agenda, la file ou la caisse.';
 }
 
-function getNotificationsDescription(roleLabel) {
-    if (roleLabel === 'admin') {
-        return 'Les notifications remontent les alertes transverses du cabinet : rappels systeme, echeances et evenements necessitant une decision. Filtrez par statut (toutes, lues, non lues) et marquez-les comme traitees pour garder une liste a jour.';
-    }
-    if (roleLabel === 'medecin') {
-        return 'Les notifications signalent vos rappels cliniques et les suivis patients a ne pas oublier. Utilisez le filtre pour ne voir que les messages non lus, puis marquez-les comme lus une fois traites.';
-    }
-    return 'Les notifications vous indiquent les points reception a traiter en priorite dans la journee. Le compteur de non lus et les actions « tout marquer comme lu » facilitent le tri des messages entrants.';
-}
 
 function getFilterModeContent(roleLabel) {
     if (roleLabel === 'reception') {
         return 'Pour le role reception, seul le mode date est disponible : choisissez le jour a analyser. Toutes les cartes, tableaux et rapports se recalculent automatiquement sur cette journee.';
     }
-    return 'Basculez entre « Date » (un jour precis) et « Periode » (plage personnalisee). En mode periode, selectionnez une date de debut et de fin : l ensemble du dashboard — cartes, carrousel, panneau lateral et notifications metier — se met a jour sur ce intervalle.';
+    return 'Basculez entre « Date » (un jour precis) et « Periode » (plage personnalisee). En mode periode, selectionnez une date de debut et de fin : l ensemble du dashboard — cartes, carrousel, panneau « En attente » — se met à jour sur cet intervalle.';
 }
 
 function buildOverviewSteps(ctx) {
@@ -80,7 +71,7 @@ function buildOverviewSteps(ctx) {
             group: GROUP,
             target: '[data-tour="dashboard.header"]',
             title: 'Accueil personnalise',
-            content: `Le bandeau d en-tete affiche votre nom et un message de bienvenue. ${getRoleOverviewContent(roleLabel)} Le fil d Ariane sous l en-tete confirme que vous etes sur le tableau de bord principal.`
+            content: `L’en-tête affiche votre nom et un message de bienvenue. ${getRoleOverviewContent(roleLabel)}`
         },
         {
             group: GROUP,
@@ -105,12 +96,6 @@ function buildOverviewSteps(ctx) {
             target: '[data-tour="dashboard.tabs-panel"]',
             title: 'File d attente operationnelle',
             content: getTabsPanelDescription(roleLabel)
-        },
-        {
-            group: GROUP,
-            target: '[data-tour="dashboard.notifications"]',
-            title: 'Alertes et rappels',
-            content: getNotificationsDescription(roleLabel)
         }
     ]);
 }
@@ -215,12 +200,6 @@ function buildReadIndicatorsSteps(ctx) {
                     : roleLabel === 'reception'
                       ? 'Onglet Rendez-vous : accueil du jour. Onglet Consultations : patients en salle d attente. Onglet Factures : restes a payer. Onglet Paiements : encaissements recents a verifier ou a imprimer.'
                       : 'Onglet Rendez-vous : planning du jour. Onglet Consultations : urgences et attentes. Onglet Factures : creances du cabinet. Chaque ligne propose un lien direct vers la page metier pour traiter l element.'
-        },
-        {
-            group: GROUP,
-            target: '[data-tour="dashboard.notifications"]',
-            title: 'Completer avec les alertes',
-            content: getNotificationsDescription(roleLabel)
         }
     ]);
 }

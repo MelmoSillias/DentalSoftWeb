@@ -445,6 +445,26 @@ class ReportService
         });
     }
 
+    /** @param list<int> $ageCuts */
+    public function patientDemographics(DateTimeImmutable $from, DateTimeImmutable $to, string $rows, ?string $columns, array $ageCuts): array
+    {
+        $visits = $this->consultRepo->createQueryBuilder('c')
+            ->select('1')
+            ->andWhere('c.patient = p.id')
+            ->andWhere('c.CreatedAt BETWEEN :from AND :to');
+        $patients = $this->patientRepo->createQueryBuilder('p')
+            ->select('p.dateNaissance AS birth', 'p.sexe AS sex', 'p.dateInscription AS registered', 'p.referencement AS referral', 'ap.id AS insuranceId')
+            ->leftJoin('p.assuranceProfile', 'ap')
+            ->andWhere('p.deletedAt IS NULL')
+            ->andWhere('EXISTS (' . $visits->getDQL() . ')')
+            ->setParameter('from', $from)
+            ->setParameter('to', $to)
+            ->getQuery()
+            ->toIterable();
+
+        return PatientDemographics::summarize($patients, $from, $to, $rows, $columns, $ageCuts);
+    }
+
     public function periodicPatients(?\DateTime $from, ?\DateTime $to): array
     {
         $from = $from ? (clone $from)->setTime(0, 0, 0) : null;

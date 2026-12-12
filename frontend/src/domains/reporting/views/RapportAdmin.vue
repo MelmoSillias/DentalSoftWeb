@@ -12,6 +12,7 @@ import FinanceCrossTable from '@/domains/billing/components/finances/FinanceCros
 import AdminGlobalStatsSection from '@/domains/reporting/components/admin/AdminGlobalStatsSection.vue';
 import AdminNonPeriodicDetailsSection from '@/domains/reporting/components/admin/AdminNonPeriodicDetailsSection.vue';
 import AdminPeriodicDetailsSection from '@/domains/reporting/components/admin/AdminPeriodicDetailsSection.vue';
+import PatientDemographicsSection from '@/domains/reporting/components/admin/PatientDemographicsSection.vue';
 import DoctorReportsTable from '@/domains/reporting/components/common/DoctorReportsTable.vue';
 import { useRapports } from '@/domains/reporting/composables/useRapports.js';
 import { loadRapportsPageState, saveRapportsPageState, RAPPORTS_ADMIN_TABS } from '@/domains/reporting/composables/useRapportsPageState.js';
@@ -32,6 +33,7 @@ const {
     adminActsStats,
     adminDoctorReports,
     fetchAdminRapport,
+    fetchPatientDemographics,
     toIsoDate
 } = useRapports();
 
@@ -43,6 +45,7 @@ const persistedState = loadRapportsPageState('admin', {
 const range = ref(persistedState.period.range);
 const activeTab = ref(persistedState.tab);
 const hasLoaded = ref(false);
+const demographicsRevision = ref(0);
 
 const periodLabel = computed(() => {
     const [start, end] = range.value || [];
@@ -105,7 +108,17 @@ onMounted(() => {
                     <span id="admin-report-period" class="reports-field-label">Période du rapport</span>
                     <PanelDatePicker v-model="range" aria-labelledby="admin-report-period" showIcon dateFormat="dd/mm/yy" class="reports-date-picker" placeholder="Choisir une période" />
                 </div>
-                <Button label="Actualiser" icon="pi pi-refresh" outlined size="small" :loading="adminLoading" @click="refresh(false)" />
+                <Button
+                    label="Actualiser"
+                    icon="pi pi-refresh"
+                    outlined
+                    size="small"
+                    :loading="adminLoading"
+                    @click="
+                        demographicsRevision++;
+                        refresh(false);
+                    "
+                />
             </div>
         </div>
 
@@ -128,7 +141,7 @@ onMounted(() => {
                         </div>
                     </div>
                 </TabPanel>
-                <TabPanel value="activity">
+                <TabPanel value="activity" class="space-y-4">
                     <div data-tour="rapports-admin.periodic">
                         <AdminPeriodicDetailsSection
                             :patients="adminPeriodicPatients"
@@ -142,6 +155,7 @@ onMounted(() => {
                             :period-label="periodLabel"
                         />
                     </div>
+                    <PatientDemographicsSection :active="activeTab === 'activity'" :from="toIsoDate(range?.[0])" :to="toIsoDate(range?.[1])" :revision="demographicsRevision" :fetch-demographics="fetchPatientDemographics" />
                 </TabPanel>
                 <TabPanel value="finances">
                     <FinanceCrossTable class="reports-finance" show-period-details title="Tableau croisé financier" subtitle="Section dédiée au suivi hebdomadaire des revenus et dépenses validés." />

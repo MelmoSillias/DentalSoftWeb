@@ -202,6 +202,10 @@ export function useRapports() {
         }
     }
 
+    function fetchPatientDemographics(params) {
+        return fetchJson('/report/periodic/patient-demographics', params);
+    }
+
     async function fetchAdminGlobalStats(from, to) {
         const data = await fetchJson('/report/global-stats', { from, to });
         adminGlobalStats.value = {
@@ -572,6 +576,7 @@ export function useRapports() {
         formatFcfa,
         toIsoDate,
         fetchAdminRapport,
+        fetchPatientDemographics,
         fetchMedecinRapport,
         fetchReceptionRapport
     };

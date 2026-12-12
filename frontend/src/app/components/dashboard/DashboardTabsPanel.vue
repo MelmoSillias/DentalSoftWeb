@@ -1,8 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue';
 import Button from 'primevue/button';
+import Tab from 'primevue/tab';
+import TabList from 'primevue/tablist';
 import TabPanel from 'primevue/tabpanel';
-import { TabList } from 'primevue';
+import TabPanels from 'primevue/tabpanels';
+import Tabs from 'primevue/tabs';
 
 const props = defineProps({
     role: { type: String, default: 'admin' },
@@ -25,17 +28,15 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
 </script>
 
 <template>
-    <div class="flex flex-col h-full rounded-2xl border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 shadow-xl overflow-hidden">
-        <!-- Header -->
-        <div class="px-5 py-4 border-b border-surface-200 dark:border-surface-700">
-            <h3 class="text-lg font-semibold">En attente</h3>
-            <p class="text-sm text-surface-500">Actions nécessitant votre attention</p>
-        </div>
+    <section aria-labelledby="dashboard-pending-title" :aria-busy="loading" class="overflow-hidden rounded-xl border border-surface-200 bg-surface-0 dark:border-surface-700 dark:bg-surface-900">
+        <header class="px-4 py-3 sm:px-5">
+            <h2 id="dashboard-pending-title" class="text-base font-semibold">En attente</h2>
+            <p class="text-sm text-surface-600 dark:text-surface-400">Actions nécessitant votre attention</p>
+        </header>
 
-        <!-- Tabs -->
-        <div class="flex-1 min-h-0">
-            <Tabs :value="activeIndex" class="h-full flex flex-col">
-                <TabList>
+        <div>
+            <Tabs v-model:value="activeIndex" scrollable>
+                <TabList :pt="{ tabList: { class: 'px-2' } }">
                     <Tab value="0">Rendez-vous</Tab>
                     <Tab value="1">Consultations</Tab>
                     <Tab value="2">Factures</Tab>
@@ -43,7 +44,7 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
                     <Tab v-if="isMedecin" value="4">Actes</Tab>
                 </TabList>
                 <!-- RDV -->
-                <TabPanels>
+                <TabPanels :pt="{ root: { style: { padding: '0' } } }">
                     <TabPanel value="0">
                         <div class="list">
                             <template v-if="loading">
@@ -52,7 +53,7 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
 
                             <template v-else-if="appointments.length">
                                 <div v-for="rdv in appointments" :key="rdv.id" class="item">
-                                    <div class="icon bg-blue-100 text-blue-600 dark:bg-blue-900 dark:text-blue-300"><i class="pi pi-clock" /></div>
+                                    <div class="icon" aria-hidden="true"><i class="pi pi-clock" /></div>
                                     <div class="content">
                                         <div class="title">{{ rdv.patient }}</div>
                                         <div class="meta">{{ rdv.date }} • {{ rdv.medecin || '—' }}</div>
@@ -75,7 +76,7 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
 
                             <template v-else-if="pendingConsultations.length">
                                 <div v-for="c in pendingConsultations" :key="c.id" class="item">
-                                    <div class="icon bg-amber-100 text-amber-600 dark:bg-amber-900 dark:text-amber-300"><i class="pi pi-wave-pulse" /></div>
+                                    <div class="icon" aria-hidden="true"><i class="pi pi-wave-pulse" /></div>
                                     <div class="content">
                                         <div class="title">{{ c.patient }}</div>
                                         <div class="meta">{{ c.date }} • {{ c.waitingTime || '--' }}</div>
@@ -97,7 +98,7 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
 
                             <template v-else-if="unpaidInvoices.length">
                                 <div v-for="inv in unpaidInvoices" :key="inv.id" class="item">
-                                    <div class="icon bg-red-100 text-red-600"><i class="pi pi-wallet" /></div>
+                                    <div class="icon" aria-hidden="true"><i class="pi pi-wallet" /></div>
                                     <div class="content">
                                         <div class="title">{{ inv.patient }}</div>
                                         <div class="meta">{{ inv.date }}</div>
@@ -120,7 +121,7 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
 
                             <template v-else-if="payments.length">
                                 <div v-for="p in payments" :key="p.id" class="item">
-                                    <div class="icon bg-emerald-100 text-emerald-600"><i class="pi pi-money-bill" /></div>
+                                    <div class="icon" aria-hidden="true"><i class="pi pi-money-bill" /></div>
                                     <div class="content">
                                         <div class="title">{{ p.patient }}</div>
                                         <div class="amount">{{ formatAmount(p.amount) }}</div>
@@ -140,8 +141,8 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
                             </template>
 
                             <template v-else-if="topActs.length">
-                                <div v-for="act in topActs" :key="act.label" class="item simple">
-                                    <div class="icon bg-purple-100 text-purple-600"><i class="pi pi-chart-pie" /></div>
+                                <div v-for="act in topActs" :key="act.label" class="item">
+                                    <div class="icon" aria-hidden="true"><i class="pi pi-chart-pie" /></div>
                                     <div class="content">
                                         <div class="title">{{ act.label }}</div>
                                         <div class="meta">{{ act.total }} actes</div>
@@ -156,170 +157,79 @@ const formatAmount = (value) => `${new Intl.NumberFormat('fr-FR').format(Number(
             </Tabs>
         </div>
 
-        <!-- Footer -->
-        <div class="p-4 border-t border-surface-200 dark:border-surface-700">
-            <Button
-                class="w-full"
-                label="Voir tout"
-                icon="pi pi-external-link"
-                outlined
-                as="router-link"
-                :to="['/agenda/rendez-vous', '/consultations/cards', '/caisse', isReception ? '/caisse' : isMedecin ? '/consultations/table' : '/agenda/rendez-vous', isMedecin ? '/consultations/table' : ''][activeIndex]"
-            />
-        </div>
-    </div>
+        <footer class="flex justify-end border-t border-surface-200 px-3 py-2 dark:border-surface-700 sm:px-4">
+            <Button label="Voir tout" icon="pi pi-arrow-right" iconPos="right" severity="secondary" text size="small" as="router-link" :to="['/agenda/rendez-vous', '/consultations/cards', '/caisse', '/caisse', '/consultations/table'][activeIndex]" />
+        </footer>
+    </section>
 </template>
 
 <style scoped>
 .list {
     max-height: 25rem;
     overflow-y: auto;
-    padding: 1rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
-}
-.list {
-    display: flex;
-    flex-direction: column;
-    gap: 0.75rem;
+    padding: 0 1rem;
 }
 
 .item {
-    background: white;
-    border-radius: 1rem;
-    box-shadow:
-        0 1px 3px rgba(0, 0, 0, 0.05),
-        0 1px 2px rgba(0, 0, 0, 0.03);
-    transition: all 0.2s ease;
     display: flex;
     align-items: flex-start;
-    gap: 1rem;
-    padding: 1rem;
+    gap: 0.75rem;
+    padding: 0.875rem 0;
+}
 
-    &:hover {
-        box-shadow:
-            0 8px 20px rgba(0, 0, 0, 0.08),
-            0 2px 4px rgba(0, 0, 0, 0.02);
-        transform: translateY(-2px);
-        background: #fefefe;
-    }
-
-    &.simple {
-        align-items: center;
-    }
+.item + .item {
+    border-top: 1px solid var(--surface-border);
 }
 
 .icon {
+    display: grid;
     flex-shrink: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 9999px;
-    font-size: 1.25rem;
-    transition: transform 0.1s ease;
-
-    .item:hover & {
-        transform: scale(1.02);
-    }
+    place-items: center;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--text-color) 6%, var(--surface-card));
+    color: var(--text-color-secondary);
 }
 
 .content {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-
-    .title {
-        font-weight: 600;
-        font-size: 1rem;
-        line-height: 1.4;
-        color: #1e293b;
-    }
-
-    .meta {
-        font-size: 0.75rem;
-        color: #64748b;
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
-
-    .desc {
-        font-size: 0.8125rem;
-        color: #475569;
-        margin-top: 0.125rem;
-    }
-
-    .amount {
-        font-weight: 600;
-        font-size: 0.9375rem;
-        color: #0f172a;
-        margin-top: 0.125rem;
-    }
+    min-width: 0;
+    overflow-wrap: anywhere;
+    display: grid;
+    gap: 0.125rem;
 }
 
-.app-dark .item {
-    background: #1e293b;
-    color: #f1f5f9;
-
-    &:hover {
-        background: #2c3e50;
-    }
-
-    .title {
-        color: #f1f5f9;
-    }
-
-    .meta {
-        color: #94a3b8;
-    }
-
-    .desc {
-        color: #cbd5e1;
-    }
-
-    .amount {
-        color: #f1f5f9;
-    }
+.content :deep(.p-button) {
+    justify-self: start;
 }
 
-.p-button-text {
-    margin-top: 0.25rem;
-    align-self: flex-start;
-    padding: 0.25rem 0.5rem;
-
-    &:hover {
-        background: rgba(59, 130, 246, 0.08);
-    }
-}
-.title {
-    font-weight: 600;
-    font-size: 0.95rem;
-}
-.meta {
-    font-size: 0.75rem;
-    color: var(--text-color-secondary);
-}
-.desc {
-    font-size: 0.8rem;
-    margin-top: 0.25rem;
-}
+.title,
 .amount {
-    font-weight: 700;
-    margin-top: 0.25rem;
+    color: var(--text-color);
+    font-size: 0.875rem;
+    font-weight: 600;
 }
+
+.amount {
+    font-variant-numeric: tabular-nums;
+}
+
+.meta,
+.desc,
 .empty {
-    margin: auto;
+    font-size: 0.8125rem;
     color: var(--text-color-secondary);
-    font-size: 0.9rem;
 }
+
+.empty {
+    padding: 1.5rem 0;
+    text-align: center;
+}
+
 .skeleton {
-    height: 64px;
-    border-radius: 12px;
-    background: var(--surface-200);
-    opacity: 0.6;
+    height: 3rem;
+    margin: 0.75rem 0;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--text-color) 6%, var(--surface-card));
 }
 </style>
