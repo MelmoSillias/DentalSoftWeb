@@ -1,22 +1,11 @@
 <script setup>
 import EmbeddedConsultationFiche from '@/domains/focus/components/EmbeddedConsultationFiche.vue';
-import OrdonnanceModal from '@/domains/care-delivery/components/OrdonnanceModal.vue';
-import AllergyDialogForm from '@/domains/patient/components/AllergyDialogForm.vue';
-import AntecedentDialogForm from '@/domains/patient/components/AntecedentDialogForm.vue';
-import DossierPatientInfoCard from '@/domains/patient/components/DossierPatientInfoCard.vue';
-import PrintOrdonnanceBody from '@/shared/print/components/PrintOrdonnanceBody.vue';
-import { usePrinter } from '@/shared/print/usePrinter.js';
-import { fetchOrdonnanceById, loadOrdonnances, saveOrdonnance, updateOrdonnance } from '@/domains/care-delivery/services/consultationsforms.js';
-import { addPatientAllergy, addPatientAntecedent, deletePatientAllergy, deletePatientAntecedent } from '@/domains/patient/services/patients.js';
-import { fetchOrdonnancePrintData } from '@/shared/print/printService.js';
-
 import { consultationHasInvoice, consultationInvoiceStatus, consultationToFactureRow } from '@/domains/care-delivery/model/consultationRow.js';
 import Button from 'primevue/button';
 import Drawer from 'primevue/drawer';
 import Menu from 'primevue/menu';
 import Tag from 'primevue/tag';
 import ToggleSwitch from 'primevue/toggleswitch';
-import { useToast } from 'primevue/usetoast';
 
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRefs, watch } from 'vue';
 
@@ -49,7 +38,7 @@ const props = defineProps({
 
 const emit = defineEmits(['clear-selection', 'select-consultation', 'patient-loaded', 'consultation-closed', 'preview-invoice', 'pay-invoice', 'open-create-rdv']);
 
-const { consultations, selectedConsultationId, selectedPatient, hidePatientDossier, hidePatientPhone, allowInvoiceSettlement } = toRefs(props);
+const { consultations, selectedConsultationId, selectedPatient, hidePatientDossier, allowInvoiceSettlement } = toRefs(props);
 
 const showCompletedMedecin = defineModel('showCompletedMedecin', {
     type: Boolean,
@@ -57,25 +46,9 @@ const showCompletedMedecin = defineModel('showCompletedMedecin', {
 });
 
 const newestFirstMedecin = ref(false);
-const embeddedFicheRef = ref(null);
-const consultationOrdonnances = ref([]);
 const queueItemRefs = ref({});
 const isMobileLayout = ref(typeof window !== 'undefined' && window.matchMedia('(max-width: 1023.98px)').matches);
 const queueDrawerVisible = ref(false);
-const dossierDrawerVisible = ref(false);
-
-const toast = useToast();
-const { printComponent } = usePrinter();
-const token = localStorage.getItem('token');
-
-const showAntecedentDialog = ref(false);
-const showAllergyDialog = ref(false);
-const savingAntecedent = ref(false);
-const savingAllergy = ref(false);
-const ordonnanceModalVisible = ref(false);
-const ordonnanceModalMode = ref('create');
-const ordonnanceDraft = ref({ date: '', medecinNom: '', note: '', lignes: [] });
-const savingOrdonnance = ref(false);
 const invoiceMenu = ref(null);
 const invoiceMenuConsultation = ref(null);
 
@@ -86,7 +59,6 @@ const syncMobileLayout = () => {
     isMobileLayout.value = Boolean(mobileMq?.matches);
     if (!isMobileLayout.value) {
         queueDrawerVisible.value = false;
-        dossierDrawerVisible.value = false;
     }
 };
 
@@ -140,6 +112,8 @@ const patientCreatedAt = (consultation) => {
 };
 
 const isNewPatient = (consultation) => isSameCalendarDay(patientCreatedAt(consultation), new Date());
+const isClosed = (consultation) => Number(consultation?.state) === 1;
+const isInsured = (consultation) => Boolean(consultation?.hasInsurance || consultation?.patient?.insuranceProfile);
 
 const patientLabel = (consultation) => {
     if (!consultation) return 'Patient';
@@ -158,13 +132,6 @@ const medecinLabel = (consultation) => {
 
 const currentConsultation = computed(() => consultations.value.find((item) => item.id === selectedConsultationId.value) || null);
 
-const selectedPatientLabel = computed(() => {
-    if (currentConsultation.value) return patientLabel(currentConsultation.value);
-    const patient = selectedPatient.value;
-    if (!patient) return null;
-    return `${patient.prenom ?? ''} ${patient.nom ?? ''}`.trim() || patient.nom || 'Patient';
-});
-
 const selectedEmbeddedFicheId = computed(() => {
     const consultation = currentConsultation.value;
     if (!consultation) return null;
@@ -172,13 +139,13 @@ const selectedEmbeddedFicheId = computed(() => {
     return consultation.lastFicheId || null;
 });
 
-const currentConsultationClosed = computed(() => Number(currentConsultation.value?.state) === 1);
+const currentConsultationClosed = computed(() => isClosed(currentConsultation.value));
 
-const canShowEmbeddedWorkspace = computed(() => {
-    if (!currentConsultation.value || !selectedPatient.value) return false;
-    if (!hidePatientDossier.value) return true;
-    return !currentConsultationClosed.value;
-});
+const isDossierLocked = computed(() => Boolean(currentConsultation.value && hidePatientDossier.value && currentConsultationClosed.value));
+
+const canShowEmbeddedWorkspace = computed(() => Boolean(currentConsultation.value) && !isDossierLocked.value);
+
+const embeddedPatient = computed(() => (hidePatientDossier.value ? null : selectedPatient.value));
 
 const medecinQueue = computed(() => {
     const source = [...consultations.value].sort((left, right) => {
@@ -191,15 +158,17 @@ const medecinQueue = computed(() => {
         return source;
     }
 
-    return source.filter((item) => Number(item.state) !== 1);
+    return source.filter((item) => !isClosed(item));
 });
 
 const queueStats = computed(() => {
     const all = consultations.value || [];
-    const pending = all.filter((item) => Number(item.state) !== 1).length;
-    const completed = all.filter((item) => Number(item.state) === 1).length;
+    const pending = all.filter((item) => !isClosed(item)).length;
+    const completed = all.length - pending;
     return { pending, completed, total: all.length };
 });
+
+const sortLabel = computed(() => (newestFirstMedecin.value ? 'Plus récentes en haut' : 'Plus anciennes en haut'));
 
 const invoiceMenuItems = computed(() => {
     const row = consultationToFactureRow(invoiceMenuConsultation.value);
@@ -243,208 +212,14 @@ const selectConsultationFromQueue = (consultationId) => {
     }
 };
 
-const syncEmbeddedPatientLists = (patient) => {
-    embeddedFicheRef.value?.syncPatientMedicalLists?.(patient);
-};
-
-const openAntecedentDialog = () => {
-    if (currentConsultationClosed.value) return;
-    showAntecedentDialog.value = true;
-};
-
-const openAllergyDialog = () => {
-    if (currentConsultationClosed.value) return;
-    showAllergyDialog.value = true;
-};
-
-const handleSaveAntecedent = async (payload) => {
-    const patientId = selectedPatient.value?.id;
-    if (!patientId) return;
-    savingAntecedent.value = true;
-    try {
-        const response = await addPatientAntecedent(patientId, payload, token);
-        const antecedents = [...(selectedPatient.value?.antecedents || [])];
-        if (response?.antecedent) antecedents.push(response.antecedent);
-        const nextPatient = { ...selectedPatient.value, antecedents };
-        emit('patient-loaded', nextPatient);
-        syncEmbeddedPatientLists(nextPatient);
-        showAntecedentDialog.value = false;
-        toast.add({ severity: 'success', summary: 'Antécédent ajouté', life: 2000 });
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: "Impossible d'ajouter l'antécédent.", life: 3000 });
-    } finally {
-        savingAntecedent.value = false;
-    }
-};
-
-const handleSaveAllergy = async (payload) => {
-    const patientId = selectedPatient.value?.id;
-    if (!patientId) return;
-    savingAllergy.value = true;
-    try {
-        const response = await addPatientAllergy(patientId, payload, token);
-        const allergies = [...(selectedPatient.value?.allergies || [])];
-        if (response?.allergy) allergies.push(response.allergy);
-        const nextPatient = { ...selectedPatient.value, allergies };
-        emit('patient-loaded', nextPatient);
-        syncEmbeddedPatientLists(nextPatient);
-        showAllergyDialog.value = false;
-        toast.add({ severity: 'success', summary: 'Allergie ajoutée', life: 2000 });
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: "Impossible d'ajouter l'allergie.", life: 3000 });
-    } finally {
-        savingAllergy.value = false;
-    }
-};
-
-const deleteAntecedent = async (item) => {
-    const patientId = selectedPatient.value?.id;
-    if (!patientId || !item?.id || currentConsultationClosed.value) return;
-    try {
-        await deletePatientAntecedent(patientId, item.id, token);
-        const nextPatient = {
-            ...selectedPatient.value,
-            antecedents: (selectedPatient.value?.antecedents || []).filter((entry) => entry.id !== item.id)
-        };
-        emit('patient-loaded', nextPatient);
-        syncEmbeddedPatientLists(nextPatient);
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: 'Suppression impossible.', life: 3000 });
-    }
-};
-
-const deleteAllergy = async (item) => {
-    const patientId = selectedPatient.value?.id;
-    if (!patientId || !item?.id || currentConsultationClosed.value) return;
-    try {
-        await deletePatientAllergy(patientId, item.id, token);
-        const nextPatient = {
-            ...selectedPatient.value,
-            allergies: (selectedPatient.value?.allergies || []).filter((entry) => entry.id !== item.id)
-        };
-        emit('patient-loaded', nextPatient);
-        syncEmbeddedPatientLists(nextPatient);
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: 'Suppression impossible.', life: 3000 });
-    }
-};
-
-const updatePatientPhoto = (file) => {
-    embeddedFicheRef.value?.updatePatientPhoto?.(file);
-};
-
-const handleOrdonnancesChanged = (ordonnances) => {
-    consultationOrdonnances.value = Array.isArray(ordonnances) ? ordonnances : [];
-};
-
-const normalizeOrdonnanceDraft = (ordo = {}) => ({
-    id: ordo.id ?? null,
-    date: ordo.date || '',
-    medecinNom: ordo.medecinNom || ordo.medecin || '',
-    note: ordo.note || '',
-    lignes: Array.isArray(ordo.lignes)
-        ? ordo.lignes.map((line) => ({
-              designation: line.designation || line.medicament || '',
-              posologie: line.posologie || '',
-              frequence: line.frequence || '',
-              duree: line.duree || '',
-              quantite: Number(line.quantite) || 1,
-              instructions: line.instructions || ''
-          }))
-        : []
-});
-
-const refreshOrdonnancesList = async () => {
-    const consultationId = currentConsultation.value?.id;
-    if (!consultationId) return;
-    try {
-        consultationOrdonnances.value = await loadOrdonnances(consultationId, token);
-        await embeddedFicheRef.value?.refreshOrdonnances?.();
-    } catch (_) {
-        // La liste locale reste inchangée en cas d'échec
-    }
-};
-
-const openOrdonnanceModal = () => {
-    if (currentConsultationClosed.value || !currentConsultation.value?.id) return;
-    ordonnanceModalMode.value = 'create';
-    ordonnanceDraft.value = {
-        date: new Date().toISOString().slice(0, 10),
-        medecinNom: medecinLabel(currentConsultation.value),
-        note: '',
-        lignes: []
-    };
-    ordonnanceModalVisible.value = true;
-};
-
-const loadOrdonnanceDraft = async (ordo, mode) => {
-    ordonnanceModalMode.value = mode;
-    if (ordo?.id) {
-        try {
-            const full = await fetchOrdonnanceById(ordo.id, token);
-            ordonnanceDraft.value = normalizeOrdonnanceDraft(full);
-        } catch (_) {
-            ordonnanceDraft.value = normalizeOrdonnanceDraft(ordo);
-        }
-    } else {
-        ordonnanceDraft.value = normalizeOrdonnanceDraft(ordo);
-    }
-    ordonnanceModalVisible.value = true;
-};
-
-const openViewOrdonnance = async (ordo) => {
-    await loadOrdonnanceDraft(ordo, 'view');
-};
-
-const openEditOrdonnance = async (ordo) => {
-    if (currentConsultationClosed.value) return;
-    await loadOrdonnanceDraft(ordo, 'edit');
-};
-
-const saveOrdonnanceFromDossier = async () => {
-    if (ordonnanceModalMode.value === 'view') {
-        ordonnanceModalVisible.value = false;
-        return;
-    }
-
-    const consultationId = currentConsultation.value?.id;
-    if (!consultationId) return;
-
-    savingOrdonnance.value = true;
-    try {
-        if (ordonnanceModalMode.value === 'edit' && ordonnanceDraft.value?.id) {
-            await updateOrdonnance(ordonnanceDraft.value.id, ordonnanceDraft.value, token);
-            toast.add({ severity: 'success', summary: 'Ordonnance mise à jour', life: 2000 });
-        } else {
-            await saveOrdonnance(consultationId, ordonnanceDraft.value, token);
-            toast.add({ severity: 'success', summary: 'Ordonnance créée', life: 2000 });
-        }
-        ordonnanceModalVisible.value = false;
-        await refreshOrdonnancesList();
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: "Impossible d'enregistrer l'ordonnance.", life: 3000 });
-    } finally {
-        savingOrdonnance.value = false;
-    }
-};
-
-const printOrdonnance = async (ordo) => {
-    if (!ordo?.id) return;
-    try {
-        const response = await fetchOrdonnancePrintData(ordo.id, token);
-        await printComponent(PrintOrdonnanceBody, { data: response.data });
-    } catch (_) {
-        toast.add({ severity: 'error', summary: 'Erreur', detail: "Impossible d'imprimer l'ordonnance.", life: 3000 });
-    }
+const queueRowClass = (consultation) => {
+    if (consultation.id === selectedConsultationId.value) return 'is-selected';
+    return isClosed(consultation) ? 'is-closed' : '';
 };
 
 watch(
     () => selectedConsultationId.value,
     async (id) => {
-        consultationOrdonnances.value = [];
-        showAntecedentDialog.value = false;
-        showAllergyDialog.value = false;
-        ordonnanceModalVisible.value = false;
         if (id == null) return;
         await nextTick();
         queueItemRefs.value[id]?.scrollIntoView({ block: 'nearest' });
@@ -454,485 +229,327 @@ watch(
 </script>
 
 <template>
-    <div class="flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[280px_minmax(0,1fr)_340px] lg:gap-4 xl:grid-cols-[300px_minmax(0,1fr)_360px] xl:gap-5">
-        <!-- Mobile chrome -->
-        <div v-if="isMobileLayout" class="flex shrink-0 items-center justify-between gap-2 rounded-2xl border border-cyan-200/60 bg-white/90 px-3 py-2.5 shadow-sm backdrop-blur-sm dark:border-cyan-800/40 dark:bg-surface-900/90">
-            <button
-                type="button"
-                class="flex min-h-10 items-center gap-2 rounded-xl bg-gradient-to-r from-cyan-500 to-cyan-600 px-3 py-2 text-xs font-semibold text-white shadow-md transition-all hover:shadow-lg active:scale-95"
-                @click="queueDrawerVisible = true"
-            >
-                <i class="pi pi-list"></i>
+    <div class="flex h-full min-h-0 flex-col overflow-hidden lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-4 xl:grid-cols-[minmax(0,1fr)_340px]">
+        <!-- Mobile : barre de contexte -->
+        <div v-if="isMobileLayout" class="focus-panel flex shrink-0 items-center gap-2 px-2 py-1.5">
+            <button type="button" class="flex min-h-11 shrink-0 items-center gap-2 rounded-md border border-surface-200 px-3 text-sm font-medium text-surface-700 dark:border-surface-700 dark:text-surface-200" @click="queueDrawerVisible = true">
+                <i class="pi pi-list text-xs" aria-hidden="true"></i>
                 File
-                <span class="rounded-full bg-white/25 px-1.5 py-0.5 text-[10px] font-bold">{{ queueStats.pending }}</span>
+                <span class="tabular-nums text-surface-500">{{ queueStats.pending }}</span>
             </button>
 
-            <div class="min-w-0 flex-1 truncate text-center">
+            <div class="min-w-0 flex-1 px-1">
                 <template v-if="currentConsultation">
-                    <p class="break-words text-base font-bold leading-snug text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</p>
-                    <p class="truncate text-[10px] text-surface-400">{{ medecinLabel(currentConsultation) }}</p>
+                    <p class="truncate text-sm font-semibold text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</p>
+                    <p class="truncate text-xs text-surface-500">
+                        <span class="tabular-nums">{{ formatTime(currentConsultation.createdAt) }}</span> · {{ medecinLabel(currentConsultation) }}
+                    </p>
                 </template>
-                <template v-else>
-                    <p class="text-xs font-medium text-surface-500">Aucune consultation</p>
-                </template>
+                <p v-else class="text-sm text-surface-500">Aucune consultation</p>
             </div>
 
-            <button
-                type="button"
-                class="flex min-h-10 items-center gap-2 rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-xs font-semibold text-cyan-700 transition-all hover:bg-cyan-100 disabled:opacity-40 dark:border-cyan-800/50 dark:bg-cyan-950/40 dark:text-cyan-300"
-                :disabled="!selectedPatient"
-                @click="dossierDrawerVisible = true"
-            >
-                <i class="pi pi-id-card"></i>
-                Dossier
-            </button>
+            <Button v-if="currentConsultation" icon="pi pi-times" severity="secondary" text rounded class="!h-11 !w-11 shrink-0" aria-label="Fermer la consultation" @click="emit('clear-selection')" />
         </div>
 
-        <!-- Mobile main: fiche or empty -->
-        <div v-if="isMobileLayout" class="mt-2 min-h-0 flex-1 overflow-hidden rounded-2xl border border-surface-200/60 bg-white/90 shadow-sm backdrop-blur-sm dark:border-surface-700/60 dark:bg-surface-900/90">
-            <div v-if="canShowEmbeddedWorkspace" class="h-full overflow-y-auto">
+        <!-- Espace consultation -->
+        <main class="focus-panel mt-2 flex min-h-0 flex-1 flex-col overflow-hidden lg:mt-0">
+            <header v-if="currentConsultation && !isMobileLayout" class="flex shrink-0 items-center justify-between gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
+                <div class="min-w-0">
+                    <h2 class="break-words text-lg font-semibold leading-snug text-surface-900 dark:text-surface-50">{{ patientLabel(currentConsultation) }}</h2>
+                    <p class="mt-0.5 truncate text-sm text-surface-500 dark:text-surface-400">
+                        <span class="tabular-nums">{{ formatTime(currentConsultation.createdAt) }}</span>
+                        · {{ medecinLabel(currentConsultation) }}
+                        <template v-if="currentConsultation.motif"> · {{ currentConsultation.motif }}</template>
+                    </p>
+                </div>
+                <div class="flex shrink-0 items-center gap-2">
+                    <span class="focus-status" :class="currentConsultationClosed ? 'is-done' : 'is-pending'">
+                        {{ currentConsultationClosed ? 'Terminée' : 'En cours' }}
+                    </span>
+                    <Button icon="pi pi-times" severity="secondary" text rounded size="small" aria-label="Fermer la consultation" v-tooltip.bottom="'Fermer la consultation'" @click="emit('clear-selection')" />
+                </div>
+            </header>
+
+            <div v-if="canShowEmbeddedWorkspace" class="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
                 <EmbeddedConsultationFiche
-                    ref="embeddedFicheRef"
                     :consultation-id="currentConsultation.id"
                     :fiche-id="selectedEmbeddedFicheId"
                     :readonly="currentConsultationClosed"
+                    :patient="embeddedPatient"
                     @patient-loaded="(payload) => emit('patient-loaded', payload)"
-                    @ordonnances-changed="handleOrdonnancesChanged"
                     @closed="emitConsultationClosed"
                 />
             </div>
-            <div v-else class="flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
-                <div class="flex h-20 w-20 items-center justify-center rounded-full bg-gradient-to-br from-cyan-100 to-cyan-200 dark:from-cyan-900/40 dark:to-cyan-800/40">
-                    <i class="pi pi-file-edit text-3xl text-cyan-600 dark:text-cyan-400"></i>
-                </div>
+
+            <div v-else-if="isDossierLocked" class="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center">
+                <i class="pi pi-lock text-xl text-surface-400" aria-hidden="true"></i>
+                <p class="text-sm font-medium text-surface-700 dark:text-surface-200">Consultation clôturée</p>
+                <p class="max-w-xs text-sm text-surface-500">Le dossier patient n'est pas accessible avec votre profil une fois la consultation terminée.</p>
+            </div>
+
+            <div v-else class="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+                <i class="pi pi-file-edit text-2xl text-surface-400" aria-hidden="true"></i>
                 <div>
-                    <p class="text-base font-semibold text-surface-700 dark:text-surface-200">Espace de consultation</p>
-                    <p class="mt-1 text-sm text-surface-400">Ouvrez la file pour sélectionner un patient</p>
+                    <p class="text-base font-semibold text-surface-800 dark:text-surface-100">Aucune consultation ouverte</p>
+                    <p class="mt-1 max-w-sm text-sm text-surface-500">
+                        <template v-if="queueStats.pending">Choisissez un patient dans la file pour ouvrir sa fiche.</template>
+                        <template v-else>Aucun patient n'attend pour le moment. La file se met à jour automatiquement.</template>
+                    </p>
                 </div>
-                <button type="button" class="rounded-xl bg-gradient-to-r from-cyan-500 to-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:shadow-lg active:scale-95" @click="queueDrawerVisible = true">
-                    Ouvrir la file d'attente
-                </button>
-            </div>
-        </div>
-
-        <!-- Desktop: Dossier patient -->
-        <aside v-if="!isMobileLayout" class="hidden min-h-0 flex-col overflow-hidden lg:flex">
-            <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-surface-200/60 bg-white/90 shadow-sm backdrop-blur-sm dark:border-surface-700/60 dark:bg-surface-900/90">
-                <div class="shrink-0 border-b border-surface-200/60 px-4 py-3 dark:border-surface-700/60">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex min-w-0 items-center gap-3">
-                            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-500 to-teal-600 shadow-md">
-                                <i class="pi pi-id-card text-sm text-white"></i>
-                            </div>
-                            <div class="min-w-0">
-                                <h3 class="truncate text-base font-semibold text-surface-900 dark:text-surface-50">Dossier patient</h3>
-                                <p class="truncate text-xs text-surface-500">
-                                    {{ selectedPatientLabel || 'Aucun sélectionné' }}
-                                </p>
-                            </div>
-                        </div>
-                        <Button v-if="selectedPatient" icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Fermer la sélection'" @click="emit('clear-selection')" />
-                    </div>
-                </div>
-
-                <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-3">
-                    <DossierPatientInfoCard
-                        v-if="selectedPatient && !hidePatientDossier"
-                        :patient="selectedPatient"
-                        :flat="true"
-                        :hide-actions="true"
-                        show-appointment-action
-                        :hide-phone="hidePatientPhone"
-                        :ordonnances="consultationOrdonnances"
-                        :consultation-readonly="currentConsultationClosed"
-                        @add-antecedent="openAntecedentDialog"
-                        @add-allergy="openAllergyDialog"
-                        @delete-antecedent="deleteAntecedent"
-                        @delete-allergy="deleteAllergy"
-                        @photo-selected="updatePatientPhoto"
-                        @open-ordonnance="openOrdonnanceModal"
-                        @view-ordonnance="openViewOrdonnance"
-                        @edit-ordonnance="openEditOrdonnance"
-                        @print-ordonnance="printOrdonnance"
-                        @new-rdv="emit('open-create-rdv', selectedPatient)"
-                    />
-
-                    <div v-else-if="selectedPatient && hidePatientDossier" class="flex flex-col items-center justify-center py-16 text-center">
-                        <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-900/40 dark:to-amber-800/40">
-                            <i class="pi pi-lock text-2xl text-amber-600 dark:text-amber-400"></i>
-                        </div>
-                        <p class="text-sm font-medium text-surface-600 dark:text-surface-300">Dossier patient masqué</p>
-                        <p class="mt-1 text-xs text-surface-400">Accès restreint pour ce profil</p>
-                    </div>
-
-                    <div v-else class="flex flex-col items-center justify-center py-16 text-center">
-                        <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-surface-100 to-surface-200 dark:from-surface-800 dark:to-surface-700">
-                            <i class="pi pi-user text-2xl text-surface-400"></i>
-                        </div>
-                        <p class="text-sm font-medium text-surface-600 dark:text-surface-300">Aucun patient</p>
-                        <p class="mt-1 max-w-[12rem] text-xs text-surface-400">Sélectionnez une consultation dans la file</p>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Desktop: Espace consultation -->
-        <main v-if="!isMobileLayout" class="hidden min-h-0 flex-col overflow-hidden lg:flex">
-            <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-surface-200/60 bg-white/90 shadow-sm backdrop-blur-sm dark:border-surface-700/60 dark:bg-surface-900/90">
-                <div v-if="currentConsultation" class="flex shrink-0 items-center justify-between gap-3 border-b border-surface-200/60 px-4 py-3 dark:border-surface-700/60">
-                    <div class="flex min-w-0 items-center gap-3">
-                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-sky-500 to-cyan-600 shadow-md">
-                            <i class="pi pi-file-edit text-sm text-white"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <h3 class="break-words text-xl font-bold leading-snug text-surface-900 dark:text-surface-50">
-                                {{ patientLabel(currentConsultation) }}
-                            </h3>
-                            <p class="truncate text-xs text-surface-500">
-                                {{ formatTime(currentConsultation.createdAt) }}
-                                <span class="text-surface-300">·</span>
-                                {{ medecinLabel(currentConsultation) }}
-                            </p>
-                        </div>
-                    </div>
-                    <span
-                        :class="[
-                            'shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold',
-                            currentConsultationClosed ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400'
-                        ]"
-                    >
-                        {{ currentConsultationClosed ? 'Terminée' : 'En cours' }}
-                    </span>
-                </div>
-
-                <div v-if="canShowEmbeddedWorkspace" class="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
-                    <EmbeddedConsultationFiche
-                        ref="embeddedFicheRef"
-                        :consultation-id="currentConsultation.id"
-                        :fiche-id="selectedEmbeddedFicheId"
-                        :readonly="currentConsultationClosed"
-                        @patient-loaded="(payload) => emit('patient-loaded', payload)"
-                        @ordonnances-changed="handleOrdonnancesChanged"
-                        @closed="emitConsultationClosed"
-                    />
-                </div>
-
-                <div v-else class="flex flex-1 flex-col items-center justify-center gap-4 p-10 text-center">
-                    <div class="flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-br from-cyan-100 to-teal-100 dark:from-cyan-900/30 dark:to-teal-900/30">
-                        <i class="pi pi-file-edit text-4xl text-cyan-500 dark:text-cyan-400"></i>
-                    </div>
-                    <div>
-                        <p class="text-lg font-semibold text-surface-700 dark:text-surface-200">Espace de consultation</p>
-                        <p class="mt-1.5 max-w-sm text-sm text-surface-400">Sélectionnez une consultation dans la file d'attente pour commencer</p>
-                    </div>
-                    <div class="mt-2 flex items-center gap-4 text-xs text-surface-400">
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-2 w-2 rounded-full bg-amber-400"></span>
-                            {{ queueStats.pending }} en attente
-                        </span>
-                        <span class="inline-flex items-center gap-1.5">
-                            <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-                            {{ queueStats.completed }} terminée{{ queueStats.completed > 1 ? 's' : '' }}
-                        </span>
-                    </div>
-                </div>
+                <p class="flex items-center gap-4 text-sm text-surface-500">
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-amber-500"></span><span class="tabular-nums">{{ queueStats.pending }}</span> en attente</span>
+                    <span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full bg-emerald-500"></span><span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}</span>
+                </p>
+                <Button v-if="isMobileLayout" label="Ouvrir la file d'attente" icon="pi pi-list" class="mt-2 min-h-11" @click="queueDrawerVisible = true" />
             </div>
         </main>
 
-        <!-- Desktop: File d'attente -->
-        <aside v-if="!isMobileLayout" class="hidden min-h-0 flex-col overflow-hidden lg:flex">
-            <div class="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-surface-200/60 bg-white/90 shadow-sm backdrop-blur-sm dark:border-surface-700/60 dark:bg-surface-900/90">
-                <div class="shrink-0 border-b border-surface-200/60 px-4 py-3 dark:border-surface-700/60">
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-3">
-                            <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-primary-500 to-primary-600 shadow-md">
-                                <i class="pi pi-list text-sm text-white"></i>
-                            </div>
-                            <div>
-                                <h3 class="text-base font-semibold text-surface-900 dark:text-surface-50">File d'attente</h3>
-                                <p class="text-xs text-surface-500">
-                                    <span class="font-medium text-amber-600 dark:text-amber-400">{{ queueStats.pending }}</span> en attente
-                                    <span class="text-surface-300">·</span>
-                                    <span class="font-medium text-emerald-600 dark:text-emerald-400">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}
-                                </p>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <label class="flex cursor-pointer items-center gap-1.5 rounded-lg px-1.5 py-1 text-[11px] text-surface-500 transition-colors hover:bg-surface-100 dark:hover:bg-surface-800">
-                                <ToggleSwitch v-model="showCompletedMedecin" />
-                                <span class="hidden xl:inline">Terminées</span>
-                            </label>
-                            <button
-                                type="button"
-                                class="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-100 text-surface-500 transition-all hover:bg-surface-200 dark:bg-surface-800 dark:hover:bg-surface-700"
-                                :title="newestFirstMedecin ? 'Plus récentes en haut' : 'Plus anciennes en haut'"
-                                :aria-label="newestFirstMedecin ? 'Plus récentes en haut' : 'Plus anciennes en haut'"
-                                @click="newestFirstMedecin = !newestFirstMedecin"
-                            >
-                                <i :class="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" class="text-xs"></i>
-                            </button>
-                        </div>
-                    </div>
+        <!-- Desktop : file d'attente -->
+        <aside v-if="!isMobileLayout" class="focus-panel hidden min-h-0 flex-col overflow-hidden lg:flex">
+            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
+                <div class="min-w-0">
+                    <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</h3>
+                    <p class="text-xs text-surface-500">
+                        <span class="tabular-nums">{{ queueStats.pending }}</span> en attente · <span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}
+                    </p>
                 </div>
-
-                <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto p-4">
-                    <div v-if="medecinQueue.length" class="relative">
-                        <div class="absolute bottom-0 left-4 top-0 w-0.5 bg-gradient-to-b from-cyan-300 via-cyan-200 to-transparent dark:from-cyan-600 dark:via-cyan-700"></div>
-
-                        <div class="space-y-3">
-                            <button
-                                v-for="(consultation, index) in medecinQueue"
-                                :key="consultation.id"
-                                :ref="(element) => setQueueItemRef(consultation.id, element)"
-                                type="button"
-                                class="group relative flex w-full gap-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
-                                @click="emit('select-consultation', consultation.id)"
-                            >
-                                <div class="relative z-10">
-                                    <div
-                                        :class="[
-                                            'flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold shadow-md transition-all duration-200',
-                                            consultation.id === selectedConsultationId
-                                                ? 'scale-110 bg-gradient-to-br from-cyan-500 to-teal-600 text-white ring-2 ring-cyan-300 ring-offset-2 dark:ring-offset-surface-900'
-                                                : Number(consultation.state) === 1
-                                                  ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white'
-                                                  : 'bg-gradient-to-br from-surface-400 to-surface-500 text-white dark:from-surface-600 dark:to-surface-700'
-                                        ]"
-                                    >
-                                        {{ index + 1 }}
-                                    </div>
-                                </div>
-
-                                <div
-                                    :class="[
-                                        'flex-1 rounded-xl border p-3 transition-all duration-200',
-                                        consultation.id === selectedConsultationId
-                                            ? 'border-cyan-200 bg-gradient-to-r from-cyan-50 to-transparent shadow-md dark:border-cyan-800 dark:from-cyan-950/30'
-                                            : Number(consultation.state) === 1
-                                              ? 'border-emerald-200 bg-emerald-50/30 opacity-75 dark:border-emerald-800 dark:bg-emerald-950/20'
-                                              : 'border-surface-200 bg-surface-50/40 hover:border-cyan-200 hover:shadow-md dark:border-surface-700 dark:bg-surface-800/30'
-                                    ]"
-                                >
-                                    <div class="mb-1.5 flex items-center justify-between gap-2">
-                                        <span class="font-mono text-[11px] text-surface-400">{{ formatTime(consultation.createdAt) }}</span>
-                                        <div class="flex items-center gap-1">
-                                            <span
-                                                v-if="allowInvoiceSettlement && consultationHasInvoice(consultation)"
-                                                role="button"
-                                                tabindex="0"
-                                                class="flex h-6 w-6 items-center justify-center rounded-md text-surface-400 transition hover:bg-surface-200 hover:text-surface-700 dark:hover:bg-surface-700 dark:hover:text-surface-100"
-                                                title="Actions facture"
-                                                @click.stop="openInvoiceMenu($event, consultation)"
-                                                @keydown.enter.stop.prevent="openInvoiceMenu($event, consultation)"
-                                            >
-                                                <i class="pi pi-ellipsis-v text-[11px]"></i>
-                                            </span>
-                                            <span
-                                                :class="[
-                                                    'rounded-full px-2 py-0.5 text-[10px] font-medium',
-                                                    Number(consultation.state) === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400'
-                                                ]"
-                                            >
-                                                {{ Number(consultation.state) === 1 ? 'Terminé' : 'En attente' }}
-                                            </span>
-                                        </div>
-                                    </div>
-
-                                    <p class="break-words text-base font-bold leading-snug text-surface-900 dark:text-surface-50">
-                                        {{ patientLabel(consultation) }}
-                                    </p>
-                                    <p class="mt-0.5 truncate text-xs text-surface-400">
-                                        {{ medecinLabel(consultation) }}
-                                        <span v-if="consultation.motif" class="text-surface-300">· {{ consultation.motif }}</span>
-                                    </p>
-
-                                    <div v-if="isNewPatient(consultation) || consultation.hasInsurance || consultation.patient?.insuranceProfile || (allowInvoiceSettlement && Number(consultation.state) === 1)" class="mt-2 flex flex-wrap gap-1">
-                                        <Tag v-if="isNewPatient(consultation)" value="Nouveau patient" size="small" severity="info" />
-                                        <Tag v-if="consultation.hasInsurance || consultation.patient?.insuranceProfile" value="Assuré" size="small" severity="success" icon="pi pi-shield" />
-                                        <Tag v-if="allowInvoiceSettlement && Number(consultation.state) === 1" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
-                                    </div>
-                                </div>
-                            </button>
-                        </div>
-                    </div>
-
-                    <div v-else class="flex flex-col items-center justify-center py-16 text-center">
-                        <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-surface-100 to-surface-200 dark:from-surface-800 dark:to-surface-700">
-                            <i class="pi pi-inbox text-2xl text-surface-400"></i>
-                        </div>
-                        <p class="text-sm font-medium text-surface-600 dark:text-surface-300">File vide</p>
-                        <p class="mt-1 text-xs text-surface-400">Aucune consultation à afficher</p>
-                    </div>
-                </div>
-            </div>
-        </aside>
-
-        <!-- Mobile: File drawer -->
-        <Drawer v-model:visible="queueDrawerVisible" position="bottom" class="focus-medecin-queue-drawer" :style="{ height: 'min(78dvh, 640px)' }" :dismissableMask="true" :blockScroll="true">
-            <template #header>
-                <div class="flex items-center gap-3">
-                    <div class="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-primary-500 to-primary-600">
-                        <i class="pi pi-list text-xs text-white"></i>
-                    </div>
-                    <div>
-                        <p class="text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</p>
-                        <p class="text-[11px] text-surface-500">{{ queueStats.pending }} en attente · {{ queueStats.completed }} terminée{{ queueStats.completed > 1 ? 's' : '' }}</p>
-                    </div>
-                </div>
-            </template>
-
-            <div class="mb-3 flex items-center justify-between gap-2 text-xs text-surface-500">
-                <span>{{ medecinQueue.length }} affichée{{ medecinQueue.length > 1 ? 's' : '' }}</span>
-                <div class="flex items-center gap-2">
-                    <label class="flex cursor-pointer items-center gap-1.5">
+                <div class="flex items-center gap-1">
+                    <label class="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-surface-500">
                         <ToggleSwitch v-model="showCompletedMedecin" />
-                        <span>Terminées</span>
+                        <span class="hidden xl:inline">Terminées</span>
                     </label>
-                    <button
-                        type="button"
-                        class="flex h-8 w-8 items-center justify-center rounded-lg bg-surface-100 text-surface-500 dark:bg-surface-800"
-                        :aria-label="newestFirstMedecin ? 'Plus récentes en haut' : 'Plus anciennes en haut'"
-                        @click="newestFirstMedecin = !newestFirstMedecin"
-                    >
-                        <i :class="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" class="text-xs"></i>
-                    </button>
+                    <Button :icon="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" severity="secondary" text rounded size="small" :aria-label="sortLabel" v-tooltip.bottom="sortLabel" @click="newestFirstMedecin = !newestFirstMedecin" />
                 </div>
             </div>
 
-            <div class="custom-scrollbar max-h-[calc(78dvh-8rem)] space-y-3 overflow-y-auto pb-4">
-                <button
-                    v-for="(consultation, index) in medecinQueue"
-                    :key="`mobile-q-${consultation.id}`"
-                    type="button"
-                    class="flex w-full gap-3 rounded-xl border p-3 text-left transition-all"
-                    :class="
-                        consultation.id === selectedConsultationId
-                            ? 'border-cyan-300 bg-gradient-to-r from-cyan-50 to-transparent shadow-sm dark:border-cyan-800 dark:from-cyan-950/30'
-                            : Number(consultation.state) === 1
-                              ? 'border-emerald-200 bg-emerald-50/30 opacity-80 dark:border-emerald-800 dark:bg-emerald-950/20'
-                              : 'border-surface-200 bg-surface-50 dark:border-surface-700 dark:bg-surface-800'
-                    "
-                    @click="selectConsultationFromQueue(consultation.id)"
-                >
-                    <div
-                        :class="[
-                            'flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold shadow-sm',
-                            consultation.id === selectedConsultationId
-                                ? 'bg-gradient-to-br from-cyan-500 to-teal-600 text-white'
-                                : Number(consultation.state) === 1
-                                  ? 'bg-gradient-to-br from-emerald-500 to-emerald-600 text-white'
-                                  : 'bg-gradient-to-br from-surface-400 to-surface-500 text-white dark:from-surface-600 dark:to-surface-700'
-                        ]"
-                    >
-                        {{ index + 1 }}
-                    </div>
-                    <div class="min-w-0 flex-1">
-                        <div class="mb-0.5 flex items-center justify-between gap-2">
-                            <span class="font-mono text-[11px] text-surface-400">{{ formatTime(consultation.createdAt) }}</span>
-                            <div class="flex items-center gap-1">
+            <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
+                <ul v-if="medecinQueue.length" class="m-0 list-none p-0">
+                    <li v-for="consultation in medecinQueue" :key="consultation.id">
+                        <button :ref="(element) => setQueueItemRef(consultation.id, element)" type="button" class="focus-queue-row" :class="queueRowClass(consultation)" @click="emit('select-consultation', consultation.id)">
+                            <span class="focus-queue-row__time">{{ formatTime(consultation.createdAt) }}</span>
+                            <span class="min-w-0 flex-1">
+                                <span class="focus-queue-row__name">{{ patientLabel(consultation) }}</span>
+                                <span class="focus-queue-row__meta">
+                                    {{ medecinLabel(consultation) }}<template v-if="consultation.motif"> · {{ consultation.motif }}</template>
+                                </span>
+                                <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="mt-1.5 flex flex-wrap gap-1">
+                                    <Tag v-if="isNewPatient(consultation)" value="Nouveau patient" size="small" severity="info" />
+                                    <Tag v-if="isInsured(consultation)" value="Assuré" size="small" severity="secondary" />
+                                    <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
+                                </span>
+                            </span>
+                            <span class="flex shrink-0 flex-col items-end gap-1">
+                                <span class="focus-status" :class="isClosed(consultation) ? 'is-done' : 'is-pending'">{{ isClosed(consultation) ? 'Terminée' : 'En attente' }}</span>
                                 <span
                                     v-if="allowInvoiceSettlement && consultationHasInvoice(consultation)"
                                     role="button"
                                     tabindex="0"
-                                    class="flex h-6 w-6 items-center justify-center rounded-md text-surface-400"
+                                    class="focus-queue-row__more"
                                     title="Actions facture"
+                                    aria-label="Actions facture"
                                     @click.stop="openInvoiceMenu($event, consultation)"
                                     @keydown.enter.stop.prevent="openInvoiceMenu($event, consultation)"
                                 >
-                                    <i class="pi pi-ellipsis-v text-[11px]"></i>
+                                    <i class="pi pi-ellipsis-h text-xs"></i>
                                 </span>
-                                <span
-                                    :class="[
-                                        'rounded-full px-2 py-0.5 text-[10px] font-medium',
-                                        Number(consultation.state) === 1 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-400'
-                                    ]"
-                                >
-                                    {{ Number(consultation.state) === 1 ? 'Terminé' : 'En attente' }}
-                                </span>
-                            </div>
-                        </div>
-                        <p class="break-words text-base font-bold leading-snug text-surface-900 dark:text-white">{{ patientLabel(consultation) }}</p>
-                        <p class="truncate text-xs text-surface-400">{{ medecinLabel(consultation) }}</p>
-                        <div class="mt-1.5 flex flex-wrap gap-1">
-                            <Tag v-if="isNewPatient(consultation)" value="Nouveau" size="small" severity="info" />
-                            <Tag v-if="consultation.hasInsurance || consultation.patient?.insuranceProfile" value="Assuré" size="small" severity="success" icon="pi pi-shield" />
-                            <Tag v-if="allowInvoiceSettlement && Number(consultation.state) === 1" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
-                        </div>
-                    </div>
-                </button>
+                            </span>
+                        </button>
+                    </li>
+                </ul>
 
-                <div v-if="!medecinQueue.length" class="flex flex-col items-center py-12 text-center">
-                    <div class="mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-surface-100 dark:bg-surface-800">
-                        <i class="pi pi-inbox text-xl text-surface-400"></i>
-                    </div>
-                    <p class="text-sm text-surface-400">Aucune consultation dans la file</p>
+                <div v-else class="flex flex-col items-center justify-center gap-1 px-6 py-16 text-center">
+                    <i class="pi pi-inbox mb-1 text-xl text-surface-400" aria-hidden="true"></i>
+                    <p class="text-sm font-medium text-surface-700 dark:text-surface-200">File vide</p>
+                    <p class="text-xs text-surface-500">
+                        <template v-if="!showCompletedMedecin && queueStats.completed">Activez « Terminées » pour revoir les consultations clôturées.</template>
+                        <template v-else>Les patients admis apparaîtront ici.</template>
+                    </p>
                 </div>
             </div>
-        </Drawer>
-        <Menu ref="invoiceMenu" :model="invoiceMenuItems" popup />
+        </aside>
 
-        <!-- Mobile: Dossier drawer -->
-        <Drawer v-model:visible="dossierDrawerVisible" position="bottom" :style="{ height: 'min(85dvh, 720px)' }" :dismissableMask="true" :blockScroll="true">
+        <!-- Mobile : file d'attente -->
+        <Drawer v-model:visible="queueDrawerVisible" position="bottom" class="focus-medecin-queue-drawer" :style="{ height: 'min(78dvh, 640px)' }" :dismissableMask="true" :blockScroll="true">
             <template #header>
-                <div class="flex w-full items-center justify-between gap-2 pr-2">
-                    <div class="flex min-w-0 items-center gap-3">
-                        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-cyan-500 to-teal-600">
-                            <i class="pi pi-id-card text-xs text-white"></i>
-                        </div>
-                        <div class="min-w-0">
-                            <p class="text-sm font-semibold text-surface-900 dark:text-surface-50">Dossier patient</p>
-                            <p class="truncate text-[11px] text-surface-500">{{ selectedPatientLabel || 'Aucun sélectionné' }}</p>
-                        </div>
-                    </div>
-                    <Button v-if="selectedPatient" icon="pi pi-times" severity="danger" text rounded size="small" v-tooltip.top="'Fermer la sélection'" @click="emit('clear-selection')" />
+                <div>
+                    <p class="text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</p>
+                    <p class="text-xs text-surface-500">
+                        <span class="tabular-nums">{{ queueStats.pending }}</span> en attente · <span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}
+                    </p>
                 </div>
             </template>
 
-            <div class="custom-scrollbar m-5 max-h-[calc(85dvh-5rem)] overflow-y-auto p-3">
-                <DossierPatientInfoCard
-                    v-if="selectedPatient && !hidePatientDossier"
-                    :patient="selectedPatient"
-                    :flat="true"
-                    :hide-actions="true"
-                    show-appointment-action
-                    :hide-phone="hidePatientPhone"
-                    :ordonnances="consultationOrdonnances"
-                    :consultation-readonly="currentConsultationClosed"
-                    @add-antecedent="openAntecedentDialog"
-                    @add-allergy="openAllergyDialog"
-                    @delete-antecedent="deleteAntecedent"
-                    @delete-allergy="deleteAllergy"
-                    @photo-selected="updatePatientPhoto"
-                    @open-ordonnance="openOrdonnanceModal"
-                    @view-ordonnance="openViewOrdonnance"
-                    @edit-ordonnance="openEditOrdonnance"
-                    @print-ordonnance="printOrdonnance"
-                    @new-rdv="emit('open-create-rdv', selectedPatient)"
-                />
-
-                <div v-else-if="selectedPatient && hidePatientDossier" class="flex flex-col items-center justify-center px-5 py-16 text-center">
-                    <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-br from-amber-100 to-amber-200 dark:from-amber-900/40 dark:to-amber-800/40">
-                        <i class="pi pi-lock text-2xl text-amber-600"></i>
-                    </div>
-                    <p class="text-sm font-medium text-surface-600">Dossier patient masqué</p>
-                </div>
-
-                <div v-else class="flex flex-col items-center justify-center px-5 py-16 text-center">
-                    <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-surface-100 dark:bg-surface-800">
-                        <i class="pi pi-user text-2xl text-surface-400"></i>
-                    </div>
-                    <p class="text-sm font-medium text-surface-600">Aucun patient sélectionné</p>
-                </div>
+            <div class="mb-2 flex items-center justify-between gap-2 text-xs text-surface-500">
+                <label class="flex min-h-11 cursor-pointer items-center gap-2">
+                    <ToggleSwitch v-model="showCompletedMedecin" />
+                    <span>Afficher les terminées</span>
+                </label>
+                <Button :icon="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'" severity="secondary" text rounded class="!h-11 !w-11" :aria-label="sortLabel" @click="newestFirstMedecin = !newestFirstMedecin" />
             </div>
-        </Drawer>
 
-        <AntecedentDialogForm v-model="showAntecedentDialog" :loading="savingAntecedent" @save="handleSaveAntecedent" />
-        <AllergyDialogForm v-model="showAllergyDialog" :loading="savingAllergy" @save="handleSaveAllergy" />
-        <OrdonnanceModal v-model="ordonnanceDraft" v-model:visible="ordonnanceModalVisible" :mode="ordonnanceModalMode" :medecin-readonly="true" :saving="savingOrdonnance" @save="saveOrdonnanceFromDossier" />
+            <ul v-if="medecinQueue.length" class="custom-scrollbar m-0 max-h-[calc(78dvh-8rem)] list-none overflow-y-auto border-t border-surface-200 p-0 pb-4 dark:border-surface-700">
+                <li v-for="consultation in medecinQueue" :key="`mobile-q-${consultation.id}`">
+                    <button type="button" class="focus-queue-row" :class="queueRowClass(consultation)" @click="selectConsultationFromQueue(consultation.id)">
+                        <span class="focus-queue-row__time">{{ formatTime(consultation.createdAt) }}</span>
+                        <span class="min-w-0 flex-1">
+                            <span class="focus-queue-row__name">{{ patientLabel(consultation) }}</span>
+                            <span class="focus-queue-row__meta">{{ medecinLabel(consultation) }}</span>
+                            <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="mt-1.5 flex flex-wrap gap-1">
+                                <Tag v-if="isNewPatient(consultation)" value="Nouveau" size="small" severity="info" />
+                                <Tag v-if="isInsured(consultation)" value="Assuré" size="small" severity="secondary" />
+                                <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
+                            </span>
+                        </span>
+                        <span class="flex shrink-0 flex-col items-end gap-1">
+                            <span class="focus-status" :class="isClosed(consultation) ? 'is-done' : 'is-pending'">{{ isClosed(consultation) ? 'Terminée' : 'En attente' }}</span>
+                            <span
+                                v-if="allowInvoiceSettlement && consultationHasInvoice(consultation)"
+                                role="button"
+                                tabindex="0"
+                                class="focus-queue-row__more is-touch"
+                                aria-label="Actions facture"
+                                @click.stop="openInvoiceMenu($event, consultation)"
+                                @keydown.enter.stop.prevent="openInvoiceMenu($event, consultation)"
+                            >
+                                <i class="pi pi-ellipsis-h text-xs"></i>
+                            </span>
+                        </span>
+                    </button>
+                </li>
+            </ul>
+
+            <p v-else class="py-12 text-center text-sm text-surface-500">Aucune consultation dans la file.</p>
+        </Drawer>
+        <Menu ref="invoiceMenu" :model="invoiceMenuItems" popup />
     </div>
 </template>
 
 <style scoped>
+.focus-panel {
+    border: 1px solid var(--surface-border);
+    border-radius: 0.5rem;
+    background: var(--surface-card);
+}
+
+.focus-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    font-weight: 500;
+    color: var(--text-color-secondary);
+}
+
+.focus-status::before {
+    content: '';
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 9999px;
+    background: currentColor;
+}
+
+.focus-status.is-pending::before {
+    background: #f59e0b;
+}
+
+.focus-status.is-done::before {
+    background: #10b981;
+}
+
+.focus-queue-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+    min-height: 3.25rem;
+    padding: 0.7rem 1rem;
+    border: 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--surface-border) 70%, transparent);
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+    transition: background-color var(--transition-duration);
+}
+
+.focus-queue-row:hover {
+    background: color-mix(in srgb, var(--text-color) 3%, var(--surface-card));
+}
+
+.focus-queue-row:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+}
+
+.focus-queue-row.is-selected {
+    background: color-mix(in srgb, var(--primary-color) 7%, var(--surface-card));
+    box-shadow: inset 3px 0 0 var(--primary-color);
+}
+
+.focus-queue-row__time {
+    flex-shrink: 0;
+    width: 2.75rem;
+    padding-top: 0.1rem;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-color-secondary);
+}
+
+.focus-queue-row__name {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--text-color);
+    overflow-wrap: anywhere;
+}
+
+.focus-queue-row.is-closed .focus-queue-row__name {
+    font-weight: 500;
+    color: var(--text-color-secondary);
+}
+
+.focus-queue-row__meta {
+    display: block;
+    margin-top: 0.1rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    color: var(--text-color-secondary);
+}
+
+.focus-queue-row__more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 0.375rem;
+    color: var(--text-color-secondary);
+}
+
+.focus-queue-row__more.is-touch {
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+.focus-queue-row__more:hover {
+    background: color-mix(in srgb, var(--text-color) 6%, transparent);
+    color: var(--text-color);
+}
+
+@media (hover: hover) {
+    .focus-queue-row__more:not(.is-touch) {
+        opacity: 0;
+    }
+
+    .focus-queue-row:hover .focus-queue-row__more,
+    .focus-queue-row__more:focus-visible {
+        opacity: 1;
+    }
+}
+
 .custom-scrollbar::-webkit-scrollbar {
     width: 5px;
 }

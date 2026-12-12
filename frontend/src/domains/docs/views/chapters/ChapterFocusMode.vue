@@ -280,22 +280,25 @@ const actions = [
             <ManualFigure
                 label="Mode Focus, dentiste"
                 number="3.2"
-                caption="Dossier à gauche, fiche au centre, file à droite."
+                caption="Fiche médicale à gauche, file à droite."
                 :markers="[
-                    { x: 14, y: 40, text: 'Dossier patient : antécédents, allergies, ordonnances.' },
-                    { x: 50, y: 40, text: 'Fiche médicale de la consultation en cours.' },
+                    { x: 40, y: 40, text: 'Fiche médicale de la consultation en cours ; onglet Informations patient en dernier.' },
                     { x: 86, y: 40, text: 'File des consultations ; interrupteur Terminées.' },
                     { x: 88, y: 88, text: 'Bouton Clôturer.' }
                 ]"
             />
             <ManualSteps>
                 <ManualStep>La file affiche les consultations en attente. L’interrupteur <span class="ui">Terminées</span> est coupé par défaut : les séances déjà closes sont masquées.</ManualStep>
-                <ManualStep>Cliquez une ligne. La fiche s’ouvre au centre avec le badge « En cours ».</ManualStep>
-                <ManualStep>Dans le <span class="ui">Dossier patient</span> à gauche, ajoutez si besoin un antécédent, une allergie ou une ordonnance. Ces ajouts ne sont possibles que tant que la consultation n’est pas close.</ManualStep>
+                <ManualStep>Cliquez une ligne. La fiche s’ouvre avec le badge « En cours ». Les allergies connues du patient sont rappelées en haut de la fiche.</ManualStep>
                 <ManualStep>
-                    Remplissez les sections dans l’ordre affiché : Consultation en cours, Questionnaire médical, Examens, Images &amp; documents, Bilans, Plan de traitement, Devis, Seances. Sauvegardez chaque section avec son icône d’enregistrement.
+                    Remplissez les sections dans l’ordre affiché : Consultation en cours, Questionnaire médical, Examens, Images &amp; documents, Bilans, Plan de traitement, Devis, Seances. Les ordonnances se gèrent dans Consultation en cours.
                 </ManualStep>
-                <ManualStep critical result="« Consultation cloturee ». Le bandeau « Cette consultation a été cloturée. » s’affiche et la fiche passe en lecture seule.">
+                <ManualStep>
+                    Le dernier onglet, <span class="ui">Informations patient</span>, regroupe tout le dossier : identité, contact, assurance, contact d’urgence, antécédents et allergies. Les ajouts d’antécédents et d’allergies ne sont possibles que tant que la
+                    consultation n’est pas close.
+                </ManualStep>
+                <ManualStep critical result="« Consultation cloturee ». Le bandeau « Consultation clôturée : la fiche est en lecture seule. » s’affiche.">
+
                     Cliquez <span class="ui">Clôturer</span> et confirmez « Cloturer definitivement cette consultation ? ».
                 </ManualStep>
             </ManualSteps>
@@ -306,7 +309,7 @@ const actions = [
                 </p>
             </ManualCallout>
             <ManualCallout type="tip">
-                <p>« Fermer la sélection » remet l’écran sur « Aucun patient ». Sur un écran étroit, deux onglets <span class="ui">File</span> et <span class="ui">Dossier</span> remplacent les colonnes.</p>
+                <p>La croix à côté du nom du patient ferme la consultation affichée. Sur un écran étroit, le bouton <span class="ui">File</span> ouvre la file d’attente en bas de l’écran.</p>
             </ManualCallout>
         </ManualSection>
 

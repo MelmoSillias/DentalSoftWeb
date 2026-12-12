@@ -26,7 +26,7 @@ import { usePrinter } from '@/shared/print/usePrinter.js';
 import { defaultSoinList, normalizeSoinList } from '@/domains/care-delivery/services/consultations.js';
 import { fetchOrdonnanceById, loadOrdonnances, updateOrdonnance } from '@/domains/care-delivery/services/consultationsforms.js';
 import { fetchPublicGeneralSettings } from '@/domains/settings/services/globalSettingsService.js';
-import { addPatientAllergy, addPatientAntecedent, deletePatientAllergy, deletePatientAntecedent } from '@/domains/patient/services/patients.js';
+import { addPatientAllergy, addPatientAntecedent, deletePatientAllergy, deletePatientAntecedent, fetchPatientById } from '@/domains/patient/services/patients.js';
 import { fetchDevisPrintData, fetchOrdonnancePrintData, fetchPatientFichePrintData } from '@/shared/print/printService.js';
 import { activateConsultationsTourMock, deactivateConsultationsTourMock, resetConsultationsTourMockData, resolveConsultationsTourMockScenario } from '@/domains/care-delivery/services/consultationsTourMock.js';
 import { useGuidedTour } from '@/shared/composables/useGuidedTour.js';
@@ -197,6 +197,24 @@ const computeAgeYears = (value) => {
 };
 
 const ageNumber = computed(() => computeAgeYears(data.patient.dateNaissance || data.patient.age));
+
+const fullPatient = ref(null);
+const infoPatient = computed(() => {
+    const full = fullPatient.value;
+    if (!full || full.id !== data.patient?.id) return data.patient;
+    return { ...data.patient, ...full, antecedents: data.patient.antecedents || [], allergies: data.patient.allergies || [] };
+});
+
+const loadFullPatient = async () => {
+    const patientId = data.patient?.id;
+    if (!patientId) return;
+    try {
+        fullPatient.value = await fetchPatientById(patientId, token);
+    } catch (error) {
+        logAppError('Erreur chargement dossier patient', error);
+    }
+};
+
 const isMedecinUser = computed(() => Boolean(auth.user?.roles?.includes('ROLE_MEDECIN')));
 const hasUnsavedChanges = computed(() => dirtySectionsList.value.length > 0);
 
@@ -909,6 +927,7 @@ onMounted(async () => {
         loadErrorMessage.value = '';
         pageLoading.value = true;
         await Promise.all([loadData(), loadConsultationPolicy()]);
+        void loadFullPatient();
         if (!useLayout().isSidebarActive) useLayout().toggleMenu();
     } catch (error) {
         if (isClosedConsultationError(error)) {
@@ -967,6 +986,7 @@ const retryLoad = async () => {
     pageLoading.value = true;
     try {
         await Promise.all([loadData(), loadConsultationPolicy()]);
+        void loadFullPatient();
     } catch (error) {
         if (isClosedConsultationError(error)) {
             redirectClosedConsultation();
@@ -1028,8 +1048,8 @@ const retryLoad = async () => {
         </div>
 
         <div v-else class="relative">
-            <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/60 dark:bg-surface-900/60 backdrop-blur-[1px]">
-                <div class="flex items-center gap-2 rounded-xl border border-surface-300 bg-surface-0 px-4 py-2 text-sm font-medium text-surface-700 shadow dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100">
+            <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/70 dark:bg-surface-900/70">
+                <div class="flex items-center gap-2 rounded-md border border-surface-200 bg-surface-0 px-4 py-2 text-sm font-medium text-surface-700 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100">
                     <i class="pi pi-spin pi-spinner"></i>
                     Clôture en cours...
                 </div>
@@ -1041,7 +1061,7 @@ const retryLoad = async () => {
                         <template #infos>
                             <div data-tour="consultations-form.section.infos">
                                 <FichePatientInfoSection
-                                    :patient="data.patient"
+                                    :patient="infoPatient"
                                     :hide-phone="shouldHidePatientPhoneForMedecin"
                                     @add-antecedent="() => (showAntecedentDialog = true)"
                                     @add-allergy="() => (showAllergyDialog = true)"

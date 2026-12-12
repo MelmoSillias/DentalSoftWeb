@@ -2,6 +2,7 @@
 import Button from 'primevue/button';
 import { computed, ref } from 'vue';
 import PatientAvatar from '@/domains/patient/components/PatientAvatar.vue';
+import { createdByLabel as formatCreatedBy, insuranceFormDataEntries as formatInsuranceEntries, referencementLabel as formatReferencement } from '@/domains/patient/model/patientDisplay.js';
 
 const props = defineProps({
     patient: {
@@ -68,71 +69,14 @@ const emit = defineEmits([
 
 const photoInput = ref(null);
 
-const referralLabels = {
-    'Reseaux sociaux': 'Réseaux sociaux',
-    'Bouche a oreille': 'Bouche à oreille',
-    'Bouche a bouche': 'Bouche à oreille',
-    Recommandation: 'Recommandation',
-    'Par un medecin': 'Par un médecin',
-    Publicite: 'Publicité',
-    Autres: 'Autres'
-};
+const referencementLabel = computed(() => formatReferencement(props.patient?.referencement) || '--');
 
-const referencementLabel = computed(() => {
-    const value = String(props.patient?.referencement || '').trim();
-    if (!value) return '--';
-    return referralLabels[value] || value;
-});
-
-const createdByLabel = computed(() => {
-    const creator = props.patient?.createdBy;
-    if (!creator || typeof creator !== 'object') return '--';
-    const name = String(creator.fullname || creator.username || '').trim();
-    return name || '--';
-});
+const createdByLabel = computed(() => formatCreatedBy(props.patient?.createdBy) || '--');
 
 const insuranceProfile = computed(() => props.patient?.insuranceProfile || null);
 const insuranceName = computed(() => insuranceProfile.value?.assurance?.nom || insuranceProfile.value?.assurance?.code || 'Assurance');
 const insuranceCoverageRate = computed(() => Number(insuranceProfile.value?.coverageRate ?? 0) || 0);
-const insuranceFormDataEntries = computed(() => {
-    const formData = insuranceProfile.value?.formData;
-    if (!formData || typeof formData !== 'object') {
-        return [];
-    }
-
-    const labels = {
-        societe: 'Société',
-        assureNom: 'Nom assuré',
-        assureNumero: 'N° assuré',
-        beneficiaireNom: 'Bénéficiaire',
-        beneficiaireNumero: 'N° bénéficiaire',
-        sexe: 'Sexe assuré',
-        souscripteur: 'Souscripteur',
-        salarieNomPrenom: 'Salarié',
-        salarieMatricule: 'Matricule salarié',
-        patientNomPrenom: 'Patient',
-        patientMatricule: 'Matricule patient',
-        patientAge: 'Âge patient',
-        patientSexe: 'Sexe patient',
-        carteNumero: 'Carte N°',
-        numeroPolice: 'N° police',
-        titulaireNomPrenoms: 'Titulaire',
-        assurePrincipalNom: 'Assuré principal',
-        assurePrincipalTel: 'Tél. assuré principal',
-        avenant: 'Avenant',
-        numeroAssure: 'N° assuré',
-        assureNomPrenom: 'Nom et prénom',
-        assureNomPrenoms: 'Assuré',
-        beneficiaireNomPrenoms: 'Bénéficiaire',
-        beneficiaireMatricule: 'Matricule bénéficiaire',
-        identifiant: 'Identifiant',
-        nomPrenoms: 'Nom et prénoms'
-    };
-
-    return Object.entries(formData)
-        .filter(([, value]) => String(value || '').trim() !== '')
-        .map(([key, value]) => ({ key, label: labels[key] || key, value: String(value) }));
-});
+const insuranceFormDataEntries = computed(() => formatInsuranceEntries(insuranceProfile.value?.formData));
 
 const openPhotoPicker = () => {
     photoInput.value?.click();

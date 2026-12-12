@@ -555,14 +555,30 @@
 
 .medical-form-nav__item.is-active {
     color: var(--text-color);
+    font-weight: 600;
     border-bottom-color: var(--primary-color);
 }
 
+.medical-form-nav__item:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+}
+
 .medical-form-nav__dot {
+    flex-shrink: 0;
     width: 0.4rem;
     height: 0.4rem;
     border-radius: 50%;
     background: color-mix(in srgb, #22c55e 85%, transparent);
+}
+
+.medical-form-nav__dot.is-dirty {
+    background: #f59e0b;
+}
+
+.medical-form-nav__spinner {
+    font-size: 0.7rem !important;
+    color: var(--text-color-secondary);
 }
 
 /* Fiche sections: keep titles, body text, controls and icons on page tokens.

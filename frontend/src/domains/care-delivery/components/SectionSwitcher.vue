@@ -142,6 +142,8 @@ onBeforeUnmount(() => {
                 >
                     <i v-if="section.icon" :class="section.icon"></i>
                     <span>{{ section.label }}</span>
+                    <i v-if="section.status === 'saving'" class="pi pi-spin pi-spinner medical-form-nav__spinner" aria-label="Sauvegarde en cours"></i>
+                    <span v-else-if="section.status === 'dirty'" class="medical-form-nav__dot is-dirty" title="Modifications non enregistrées" aria-label="Modifications non enregistrées"></span>
                 </button>
             </div>
 

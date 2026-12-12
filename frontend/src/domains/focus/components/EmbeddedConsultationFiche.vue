@@ -28,11 +28,9 @@ import { fetchDevisPrintData, fetchOrdonnancePrintData, fetchPatientFichePrintDa
 import { useAuthStore } from '@/domains/auth/stores/auth.js';
 import ConfirmDialog from 'primevue/confirmdialog';
 import AppDialog from '@/app/components/layout/AppDialog.vue';
-import Tag from 'primevue/tag';
 import { useConfirm } from 'primevue/useconfirm';
 import { useToast } from 'primevue/usetoast';
 import { computed, ref, watch } from 'vue';
-import { IconField as _IconField } from 'primevue';
 
 const props = defineProps({
     consultationId: {
@@ -46,6 +44,11 @@ const props = defineProps({
     readonly: {
         type: Boolean,
         default: false
+    },
+    /** Dossier complet (identité, assurance, contact d'urgence…) affiché dans l'onglet Informations patient */
+    patient: {
+        type: Object,
+        default: null
     }
 });
 
@@ -198,6 +201,25 @@ const computeAgeYears = (value) => {
 };
 
 const ageNumber = computed(() => computeAgeYears(data.patient.dateNaissance || data.patient.age));
+
+const infoPatient = computed(() => {
+    const full = props.patient;
+    if (!full || (data.patient?.id && full.id !== data.patient.id)) return data.patient;
+    return {
+        ...data.patient,
+        ...full,
+        photo: data.patient?.photo || full.photo || null,
+        antecedents: data.patient?.antecedents || [],
+        allergies: data.patient?.allergies || []
+    };
+});
+
+const allergiesSummary = computed(() =>
+    (data.patient?.allergies || [])
+        .map((item) => item?.libelle)
+        .filter(Boolean)
+        .join(', ')
+);
 const isMedecinUser = computed(() => Boolean(auth.user?.roles?.includes('ROLE_MEDECIN')));
 const isReadonly = computed(() => props.readonly);
 
@@ -388,7 +410,6 @@ const sections = computed(() => {
 
     if (isSimplifiedFicheFormEnabled.value) {
         return [
-            patientInfoSection,
             baseSections[0],
             {
                 id: 'synthese',
@@ -400,11 +421,12 @@ const sections = computed(() => {
                 saving: syntheseSaving,
                 onSave: () => saveSyntheseSection()
             },
-            ...baseSections.slice(1)
+            ...baseSections.slice(1),
+            patientInfoSection
         ];
     }
 
-    return [patientInfoSection, baseSections[0], ...detailedSections, ...baseSections.slice(1)];
+    return [baseSections[0], ...detailedSections, ...baseSections.slice(1), patientInfoSection];
 });
 
 const saveSyntheseSection = async ({ silent = false } = {}) => {
@@ -971,53 +993,58 @@ defineExpose({
 </script>
 
 <template>
-    <div class="min-h-0 lg:min-h-[32rem]">
+    <div class="focus-fiche min-h-0 lg:min-h-[32rem]">
         <ConfirmDialog />
         <div v-if="!pageLoading && !loadErrorMessage" class="relative">
-            <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/60 dark:bg-surface-900/60 backdrop-blur-[1px]">
-                <div class="flex items-center gap-2 rounded-xl border border-surface-300 dark:border-surface-700 bg-surface-0 dark:bg-surface-900 px-4 py-2 text-sm font-medium text-surface-700 dark:text-surface-100 shadow">
+            <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/70 dark:bg-surface-900/70">
+                <div class="flex items-center gap-2 rounded-md border border-surface-200 bg-surface-0 px-4 py-2 text-sm font-medium text-surface-700 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100">
                     <i class="pi pi-spin pi-spinner"></i>
                     Clôture en cours...
                 </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-surface-200/70 bg-surface-0 px-3 py-2 dark:border-surface-700/70 dark:bg-surface-900 sm:px-4">
-                <div class="flex min-w-0 items-center gap-2">
-                    <h3 class="truncate text-sm font-semibold text-surface-900 dark:text-surface-50">Fiche médicale</h3>
-                    <Tag :value="isReadonly ? 'Terminée' : 'En cours'" :severity="isReadonly ? 'success' : 'info'" class="shrink-0" />
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-surface-200 px-3 py-2 dark:border-surface-700 sm:px-4">
+                <div class="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                    <template v-if="allergiesSummary">
+                        <i class="pi pi-exclamation-triangle shrink-0 text-red-600 dark:text-red-400" aria-hidden="true"></i>
+                        <span class="shrink-0 font-semibold text-red-700 dark:text-red-300">Allergies</span>
+                        <span class="truncate text-surface-700 dark:text-surface-200" :title="allergiesSummary">{{ allergiesSummary }}</span>
+                    </template>
+                    <span v-else class="text-surface-500 dark:text-surface-400">Aucune allergie connue</span>
                 </div>
 
-                <!-- Right -->
-                <div class="flex items-center gap-2">
-                    <Button icon="pi pi-print" severity="secondary" text rounded size="small" :disabled="isClotureProcessing" @click="handlePrintFiche" />
-
-                    <div v-if="!isReadonly">
-                        <SaveIndicator
-                            minimalDesign
-                            v-model:auto-save-enabled="autoSaveEnabled"
-                            :loading="loading || isClotureProcessing"
-                            :saving-count="savingCount"
-                            :last-saved-at="lastSavedAt"
-                            :dirty-sections="dirtySectionsList"
-                            @save-all="() => saveAll({ silent: false })"
-                        />
-                    </div>
+                <div class="flex items-center gap-1">
+                    <SaveIndicator
+                        v-if="!isReadonly"
+                        minimalDesign
+                        v-model:auto-save-enabled="autoSaveEnabled"
+                        :loading="loading || isClotureProcessing"
+                        :saving-count="savingCount"
+                        :last-saved-at="lastSavedAt"
+                        :dirty-sections="dirtySectionsList"
+                        @save-all="() => saveAll({ silent: false })"
+                    />
+                    <Button icon="pi pi-print" severity="secondary" text rounded size="small" aria-label="Imprimer la fiche" v-tooltip.bottom="'Imprimer la fiche'" :disabled="isClotureProcessing" @click="handlePrintFiche" />
                 </div>
             </div>
 
             <div :class="isClotureProcessing ? 'pointer-events-none opacity-80' : ''">
-                <div v-if="isReadonly" class="border-b border-amber-200/80 bg-amber-50/90 px-5 py-4 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100">
-                    <i class="pi pi-lock text-amber-600 dark:text-amber-400" /> Cette consultation a été cloturée.
+                <div v-if="isReadonly" class="flex items-center gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2 text-sm text-surface-600 dark:border-surface-700 dark:bg-surface-800/60 dark:text-surface-300">
+                    <i class="pi pi-lock text-xs" aria-hidden="true" />
+                    Consultation clôturée : la fiche est en lecture seule.
                 </div>
-                <div :class="isReadonly ? 'opacity-95' : ''">
+                <div>
                     <SectionSwitcher v-model="activeSection" :sections="sections" :mode="switcherMode" :init-key="sectionInitKey">
                         <template #infos>
                             <FichePatientInfoSection
-                                :patient="data.patient"
+                                :patient="infoPatient"
                                 :hide-phone="shouldHidePatientPhoneForMedecin"
-                                @add-antecedent="showAntecedentDialog = true"
-                                @add-allergy="showAllergyDialog = true"
-                                @delete-antecedent="handleDeleteAntecedent"
-                                @delete-allergy="handleDeleteAllergy"
+                                :readonly="isReadonly"
+                                allow-photo-edit
+                                @add-antecedent="openAntecedentDialog"
+                                @add-allergy="openAllergyDialog"
+                                @delete-antecedent="deleteAntecedent"
+                                @delete-allergy="deleteAllergy"
+                                @photo-selected="updatePatientPhoto"
                                 @open-rdv="showRdvDialog = true"
                             />
                         </template>
@@ -1123,26 +1150,31 @@ defineExpose({
             </div>
         </div>
 
-        <div v-else-if="loadErrorMessage" class="flex min-h-[28rem] flex-col items-center justify-center gap-4 rounded-2xl border border-amber-200/70 bg-amber-50/70 p-8 dark:border-amber-800/70 dark:bg-amber-950/20">
-            <div class="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-                <i class="pi pi-exclamation-triangle text-2xl"></i>
+        <div v-else-if="loadErrorMessage" class="flex min-h-[20rem] flex-col items-center justify-center gap-3 p-8 text-center">
+            <i class="pi pi-exclamation-triangle text-2xl text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
+            <div>
+                <p class="text-base font-semibold text-surface-900 dark:text-surface-50">Chargement interrompu</p>
+                <p class="mt-1 text-sm text-surface-500 dark:text-surface-400">{{ loadErrorMessage }}</p>
             </div>
-            <div class="text-center">
-                <p class="text-lg font-semibold text-amber-800 dark:text-amber-200">Chargement interrompu</p>
-                <p class="text-sm text-amber-700/90 dark:text-amber-300/90">{{ loadErrorMessage }}</p>
-            </div>
-            <Button icon="pi pi-refresh" label="Réessayer" severity="warning" @click="retryInitialize" />
+            <Button icon="pi pi-refresh" label="Réessayer" severity="secondary" outlined @click="retryInitialize" />
         </div>
 
-        <div v-else class="flex min-h-[28rem] flex-col items-center justify-center gap-4 p-8 dark:border-surface-700/60 dark:bg-surface-800/70">
-            <span class="block h-16 w-16 rounded-full border-4 border-primary-500 border-t-transparent pi-spin"></span>
-            <div class="text-center">
-                <p class="text-lg font-semibold text-primary-600">Chargement de la fiche focus...</p>
-                <p class="text-sm text-surface-500 dark:text-surface-400">Préparation des données patient, consultation et formulaires.</p>
+        <div v-else aria-busy="true" aria-label="Chargement de la fiche">
+            <div class="flex items-center justify-between gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
+                <Skeleton width="12rem" height="1rem" />
+                <Skeleton width="8rem" height="1rem" />
+            </div>
+            <div class="flex gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
+                <Skeleton v-for="index in 5" :key="index" width="6rem" height="1rem" />
+            </div>
+            <div class="grid gap-5 p-4 md:grid-cols-2">
+                <div v-for="index in 6" :key="index" class="space-y-2">
+                    <Skeleton width="40%" height="0.75rem" />
+                    <Skeleton height="2.5rem" />
+                </div>
             </div>
         </div>
 
-        <!-- Dialogs hors du v-if loading : ouverts aussi depuis la colonne Dossier patient -->
         <AntecedentDialogForm v-model="showAntecedentDialog" :loading="savingAntecedent" :type-options="antecedentTypeOptions" @save="handleSaveAntecedent" />
         <AllergyDialogForm v-model="showAllergyDialog" :loading="savingAllergy" :type-options="allergyTypeOptions" @save="handleSaveAllergy" />
         <AppDialog
@@ -1169,3 +1201,12 @@ defineExpose({
         <OrdonnanceModal v-model="ordonnanceDraft" v-model:visible="ordonnanceModalVisible" :mode="ordonnanceModalMode" :medecin-readonly="true" :saving="saving.consult" @save="saveOrdonnanceSection" />
     </div>
 </template>
+
+<style scoped>
+.focus-fiche :deep(.medical-form-nav) {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--surface-card);
+}
+</style>
