@@ -993,6 +993,22 @@ defineExpose({
 <template>
     <div class="focus-fiche min-h-0 lg:min-h-[32rem]">
         <ConfirmDialog />
+        <Teleport v-if="headerActionsTarget && !loadErrorMessage" :to="headerActionsTarget">
+            <div class="flex items-center gap-1 border-l border-surface-200 pl-1 dark:border-surface-700 lg:pl-2">
+                <template v-if="pageLoading">
+                    <template v-if="!isReadonly">
+                        <Skeleton width="6.5rem" height="1.5rem" aria-hidden="true" />
+                        <Skeleton shape="circle" size="var(--p-button-sm-icon-only-width, 2rem)" aria-hidden="true" />
+                    </template>
+                    <Skeleton shape="circle" size="var(--p-button-sm-icon-only-width, 2rem)" aria-hidden="true" />
+                </template>
+                <template v-else>
+                    <SaveIndicator v-if="!isReadonly" minimal-design :save-disabled="isClotureProcessing" :saving-count="savingCount" :last-saved-at="lastSavedAt" :dirty-sections="dirtySectionsList" @save-all="() => saveAll({ silent: false })" />
+                    <Button icon="pi pi-print" severity="secondary" text rounded size="small" aria-label="Imprimer la fiche" v-tooltip.bottom="'Imprimer la fiche'" :disabled="isClotureProcessing" @click="handlePrintFiche" />
+                </template>
+            </div>
+        </Teleport>
+
         <div v-if="!pageLoading && !loadErrorMessage" class="relative">
             <div v-if="isClotureProcessing" class="absolute inset-0 z-30 flex items-center justify-center bg-surface-0/70 dark:bg-surface-900/70">
                 <div class="flex items-center gap-2 rounded-md border border-surface-200 bg-surface-0 px-4 py-2 text-sm font-medium text-surface-700 dark:border-surface-700 dark:bg-surface-900 dark:text-surface-100">
@@ -1000,12 +1016,6 @@ defineExpose({
                     Clôture en cours...
                 </div>
             </div>
-            <Teleport v-if="headerActionsTarget" :to="headerActionsTarget">
-                <div class="flex items-center gap-1 border-l border-surface-200 pl-1 dark:border-surface-700 lg:pl-2">
-                    <SaveIndicator v-if="!isReadonly" minimal-design :save-disabled="isClotureProcessing" :saving-count="savingCount" :last-saved-at="lastSavedAt" :dirty-sections="dirtySectionsList" @save-all="() => saveAll({ silent: false })" />
-                    <Button icon="pi pi-print" severity="secondary" text rounded size="small" aria-label="Imprimer la fiche" v-tooltip.bottom="'Imprimer la fiche'" :disabled="isClotureProcessing" @click="handlePrintFiche" />
-                </div>
-            </Teleport>
 
             <div :class="isClotureProcessing ? 'pointer-events-none opacity-80' : ''">
                 <div v-if="isReadonly" class="flex items-center gap-2 border-b border-surface-200 bg-surface-50 px-4 py-2 text-sm text-surface-600 dark:border-surface-700 dark:bg-surface-800/60 dark:text-surface-300">
@@ -1139,15 +1149,13 @@ defineExpose({
             <Button icon="pi pi-refresh" label="Réessayer" severity="secondary" outlined @click="retryInitialize" />
         </div>
 
-        <div v-else aria-busy="true" aria-label="Chargement de la fiche">
-            <div class="flex items-center justify-between gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
-                <Skeleton width="12rem" height="1rem" />
-                <Skeleton width="8rem" height="1rem" />
+        <div v-else class="medical-form-ui is-tabs" aria-busy="true" aria-label="Chargement de la fiche">
+            <div class="medical-form-nav" aria-hidden="true">
+                <div v-for="section in sections" :key="section.id" class="medical-form-nav__item !cursor-default">
+                    <Skeleton :width="`${section.label.length}ch`" height="1em" />
+                </div>
             </div>
-            <div class="flex gap-4 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
-                <Skeleton v-for="index in 5" :key="index" width="6rem" height="1rem" />
-            </div>
-            <div class="grid gap-5 p-4 md:grid-cols-2">
+            <div class="medical-form-tab grid gap-5 md:grid-cols-2" aria-hidden="true">
                 <div v-for="index in 6" :key="index" class="space-y-2">
                     <Skeleton width="40%" height="0.75rem" />
                     <Skeleton height="2.5rem" />

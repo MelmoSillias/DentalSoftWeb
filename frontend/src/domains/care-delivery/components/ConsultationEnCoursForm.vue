@@ -397,20 +397,21 @@ const consultationTypes = [
                 </div>
 
                 <div class="dossier-section-block">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                        <h4 class="dossier-section-label mb-0">Soins réalisés</h4>
+                    <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        <h4 class="dossier-section-label !m-0">Soins réalisés</h4>
                         <div class="flex flex-wrap gap-1">
                             <Button icon="pi pi-plus" label="Ajouter un soin" size="small" text @click="addActe('')" />
-                            <Button icon="pi pi-list-check" label="Ajouter plusieurs" size="small" text @click="openAddActeDialog" />
+                            <Button icon="pi pi-list-check" label="Ajouter plusieurs soins" size="small" text @click="openAddActeDialog" />
                         </div>
                     </div>
 
                     <div class="space-y-1">
-                        <p v-if="!(form.actes && form.actes.length)" class="dossier-state__text" style="text-align: left">Aucun acte. Ajoutez le premier soin de la séance.</p>
+                        <p v-if="!(form.actes && form.actes.length)" class="dossier-state__text" style="text-align: left">Aucun soin. Ajoutez le premier soin de la séance.</p>
 
                         <ActeLineCard
                             v-for="(acte, idx) in form.actes"
                             :key="idx"
+                            class="consultation-soin-line"
                             :acte="acte"
                             :index="idx"
                             :soins="soinsList"
@@ -509,7 +510,7 @@ const consultationTypes = [
 
                 <div class="dossier-section-block">
                     <div class="dossier-field-row">
-                        <span class="dossier-field-row__label">Actes réalisés</span>
+                        <span class="dossier-field-row__label">Soins réalisés</span>
                         <span class="dossier-field-row__value tabular-nums">{{ form.actes?.length || 0 }}</span>
                     </div>
                     <div v-if="!hideOrdonnances" class="dossier-field-row">
@@ -528,6 +529,11 @@ const consultationTypes = [
 </template>
 
 <style scoped>
+.dossier-section-block.consultation-soin-line:first-child {
+    margin-top: 0;
+    padding-top: 0;
+}
+
 :deep(.p-inputnumber) {
     width: 100%;
 }

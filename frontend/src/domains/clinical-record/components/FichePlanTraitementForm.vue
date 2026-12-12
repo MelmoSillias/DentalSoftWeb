@@ -6,7 +6,7 @@ import AppDialog from '@/app/components/layout/AppDialog.vue';
 import AutoComplete from 'primevue/autocomplete';
 import Textarea from 'primevue/textarea';
 import Timeline from 'primevue/timeline';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, useId } from 'vue';
 
 const props = defineProps({
     modelValue: {
@@ -35,6 +35,7 @@ const plans = computed({
 const typeSuggestions = ref([]);
 const viewMode = ref('timeline');
 
+const planFieldId = useId();
 const showDialog = ref(false);
 const dialogMode = ref('add');
 const editingIndex = ref(null);
@@ -45,7 +46,7 @@ const draftPlan = reactive({
     description: ''
 });
 
-const dialogTitle = computed(() => (dialogMode.value === 'edit' ? 'Modifier un plan' : 'Ajouter un plan'));
+const dialogTitle = computed(() => (dialogMode.value === 'edit' ? 'Modifier le plan de traitement' : 'Ajouter un plan de traitement'));
 
 const resetDraft = () => {
     draftPlan.planIndex = null;
@@ -236,26 +237,20 @@ const tablePlans = computed(() =>
             </div>
         </div>
 
-        <AppDialog v-model:visible="showDialog" :title="dialogTitle" icon="pi pi-calendar" icon-tone="primary" size="lg" cancel-label="Annuler" confirm-label="Enregistrer" confirm-icon="pi pi-check" @cancel="showDialog = false" @confirm="saveDraft">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div class="space-y-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Type</label>
-                    <AutoComplete :modelValue="draftPlan.type" :suggestions="typeSuggestions" dropdown placeholder="Saisir ou choisir un type" @complete="searchTypeOptions" @update:modelValue="(v) => (draftPlan.type = v)" class="w-full" />
+        <AppDialog v-model:visible="showDialog" :title="dialogTitle" icon="pi pi-calendar" size="md" confirm-label="Enregistrer" @confirm="saveDraft">
+            <div class="grid gap-4 sm:grid-cols-[3fr_2fr]">
+                <div class="grid min-w-0 gap-1.5">
+                    <label :for="`${planFieldId}-type`" class="text-sm font-medium text-surface-700 dark:text-surface-200">Type de traitement</label>
+                    <AutoComplete v-model="draftPlan.type" :input-id="`${planFieldId}-type`" :suggestions="typeSuggestions" dropdown fluid placeholder="Saisir ou choisir un type" @complete="searchTypeOptions" />
                 </div>
-                <div class="space-y-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Date prevue</label>
-                    <DatePicker
-                        :modelValue="draftPlan.dateSupposed"
-                        dateFormat="dd/mm/yy"
-                        showIcon
-                        inputClass="w-full rounded-xl border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800/50 p-3"
-                        @update:modelValue="(v) => (draftPlan.dateSupposed = v)"
-                    />
+                <div class="grid min-w-0 gap-1.5">
+                    <label :for="`${planFieldId}-date`" class="text-sm font-medium text-surface-700 dark:text-surface-200">Date prévue</label>
+                    <DatePicker v-model="draftPlan.dateSupposed" :input-id="`${planFieldId}-date`" date-format="dd/mm/yy" placeholder="JJ/MM/AAAA" show-icon fluid />
                 </div>
-            </div>
-            <div class="mt-4 space-y-2">
-                <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Description</label>
-                <Textarea :modelValue="draftPlan.description" rows="4" class="w-full" @update:modelValue="(v) => (draftPlan.description = v)" />
+                <div class="grid min-w-0 gap-1.5 sm:col-span-2">
+                    <label :for="`${planFieldId}-description`" class="text-sm font-medium text-surface-700 dark:text-surface-200">Description</label>
+                    <Textarea :id="`${planFieldId}-description`" v-model="draftPlan.description" rows="4" placeholder="Soins prévus, étapes ou consignes utiles…" class="w-full resize-y" />
+                </div>
             </div>
         </AppDialog>
     </div>

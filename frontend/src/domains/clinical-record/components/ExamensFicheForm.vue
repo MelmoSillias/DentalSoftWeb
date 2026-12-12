@@ -154,7 +154,7 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
 </script>
 
 <template>
-    <div class="medical-form-block" :class="{ 'is-book': isBook }">
+    <div class="medical-form-block medical-exam-form" :class="{ 'is-book': isBook }">
         <div class="medical-form-block__header">
             <h3 class="medical-form-block__title">Examens</h3>
             <Button label="Sauvegarder" icon="pi pi-save" size="small" outlined :loading="saving" @click="emit('save')" />
@@ -162,7 +162,7 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
 
         <div class="medical-form-block__body">
             <Tabs v-model:value="activeTab">
-                <TabList class="flex flex-wrap gap-2 border-b" style="border-color: color-mix(in srgb, var(--surface-border) 80%, transparent)">
+                <TabList class="medical-exam-tab-list flex flex-wrap gap-2 border-b" style="border-color: color-mix(in srgb, var(--surface-border) 80%, transparent)">
                     <Tab value="examens-complementaires">Examens complémentaires</Tab>
                     <Tab value="exobuccal">Exobuccal</Tab>
                     <Tab value="endobuccal">Endobuccal</Tab>
@@ -403,6 +403,18 @@ const tissusDursRows = ['Forme', 'Lesions', 'Excroissance osseuse'];
 </template>
 
 <style scoped>
+.medical-exam-form:not(.is-book) > .medical-form-block__header {
+    margin-bottom: 0;
+}
+
+.medical-exam-form:not(.is-book) > .medical-form-block__body {
+    padding-top: 0.25rem;
+}
+
+.medical-exam-tab-list :deep(.p-tab) {
+    padding: 0.5rem 0.875rem;
+}
+
 .medical-exam-panels.p-tabpanels {
     min-width: 0;
     padding: 0.75rem 0 0;

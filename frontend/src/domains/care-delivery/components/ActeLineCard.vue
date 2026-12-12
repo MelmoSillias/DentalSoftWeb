@@ -114,9 +114,9 @@ const onSoinTypeChange = (value) => {
                 <span class="flex items-center justify-center w-6 h-6 rounded-md bg-blue-500/10 text-blue-600 dark:text-blue-400 text-sm font-bold">
                     {{ index + 1 }}
                 </span>
-                <span class="font-medium text-surface-900 dark:text-surface-100">Acte {{ index + 1 }}</span>
+                <span class="font-medium text-surface-900 dark:text-surface-100">Soin {{ index + 1 }}</span>
             </div>
-            <Button icon="pi pi-trash" severity="danger" text rounded v-tooltip="'Supprimer cet acte'" class="hover:bg-red-50 dark:hover:bg-red-900/20" @click="emit('remove')" />
+            <Button icon="pi pi-trash" severity="danger" text rounded aria-label="Supprimer ce soin" v-tooltip="'Supprimer ce soin'" class="hover:bg-red-50 dark:hover:bg-red-900/20" @click="emit('remove')" />
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
@@ -145,7 +145,7 @@ const onSoinTypeChange = (value) => {
                                 <div class="flex flex-col">
                                     <span class="font-semibold">Dent {{ slotProps.option.label }}</span>
                                     <span class="text-xs text-gray-500">
-                                        {{ toothSummary(slotProps.option.value) || 'Aucun acte' }}
+                                        {{ toothSummary(slotProps.option.value) || 'Aucun état renseigné' }}
                                     </span>
                                 </div>
                             </div>
@@ -187,7 +187,7 @@ const onSoinTypeChange = (value) => {
                             </div>
                         </template>
                     </Select>
-                    <label class="text-xs font-medium text-surface-600 dark:text-surface-400">Type d'acte</label>
+                    <label class="text-xs font-medium text-surface-600 dark:text-surface-400">Type de soin</label>
                 </FloatLabel>
             </div>
             <div class="w-full">

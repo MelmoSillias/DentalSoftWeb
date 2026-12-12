@@ -148,18 +148,19 @@ const canShowEmbeddedWorkspace = computed(() => Boolean(currentConsultation.valu
 
 const embeddedPatient = computed(() => (hidePatientDossier.value ? null : selectedPatient.value));
 
-const medecinQueue = computed(() => {
-    const source = [...consultations.value].sort((left, right) => {
+const queueByArrival = computed(() =>
+    [...consultations.value].sort((left, right) => {
         const leftTime = parseDateTime(left.createdAt)?.getTime() || 0;
         const rightTime = parseDateTime(right.createdAt)?.getTime() || 0;
-        return newestFirstMedecin.value ? rightTime - leftTime : leftTime - rightTime;
-    });
+        return leftTime - rightTime;
+    })
+);
+const pendingQueue = computed(() => queueByArrival.value.filter((item) => !isClosed(item)));
+const queuePositions = computed(() => new Map(pendingQueue.value.map((item, index) => [item.id, index + 1])));
 
-    if (showCompletedMedecin.value) {
-        return source;
-    }
-
-    return source.filter((item) => !isClosed(item));
+const medecinQueue = computed(() => {
+    const source = showCompletedMedecin.value ? queueByArrival.value : pendingQueue.value;
+    return newestFirstMedecin.value ? [...source].reverse() : source;
 });
 
 const queueStats = computed(() => {
@@ -315,17 +316,12 @@ watch(
 
         <!-- Desktop : file d'attente -->
         <aside v-if="!isMobileLayout" class="focus-panel hidden min-h-0 flex-col overflow-hidden lg:flex">
-            <div class="flex shrink-0 items-center justify-between gap-2 border-b border-surface-200 px-4 py-3 dark:border-surface-700">
-                <div class="min-w-0">
-                    <h3 class="text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</h3>
-                    <p class="text-xs text-surface-500">
-                        <span class="tabular-nums">{{ queueStats.pending }}</span> en attente · <span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}
-                    </p>
-                </div>
-                <div class="flex items-center gap-1">
-                    <label class="flex cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-1 text-xs text-surface-500">
+            <div class="shrink-0 border-b border-surface-200 px-3 py-1.5 dark:border-surface-700">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="!m-0 text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</h3>
+                    <label class="ml-auto flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-xs text-surface-500 dark:text-surface-400">
                         <ToggleSwitch v-model="showCompletedMedecin" />
-                        <span class="hidden xl:inline">Terminées</span>
+                        <span>Terminées</span>
                     </label>
                     <Button
                         :icon="newestFirstMedecin ? 'pi pi-sort-amount-down' : 'pi pi-sort-amount-up'"
@@ -338,22 +334,29 @@ watch(
                         @click="newestFirstMedecin = !newestFirstMedecin"
                     />
                 </div>
+                <p class="!m-0 text-xs leading-tight text-surface-500 dark:text-surface-400">
+                    <span class="whitespace-nowrap tabular-nums">{{ queueStats.pending }} en attente</span> ·
+                    <span class="whitespace-nowrap tabular-nums">{{ queueStats.completed }} terminée{{ queueStats.completed === 1 ? '' : 's' }}</span>
+                </p>
             </div>
 
             <div class="custom-scrollbar min-h-0 flex-1 overflow-y-auto">
                 <ul v-if="medecinQueue.length" class="m-0 list-none p-0">
                     <li v-for="consultation in medecinQueue" :key="consultation.id">
                         <button :ref="(element) => setQueueItemRef(consultation.id, element)" type="button" class="focus-queue-row" :class="queueRowClass(consultation)" @click="emit('select-consultation', consultation.id)">
-                            <span class="focus-queue-row__time">{{ formatTime(consultation.createdAt) }}</span>
-                            <span class="min-w-0 flex-1">
+                            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                                 <span class="focus-queue-row__name">{{ patientLabel(consultation) }}</span>
-                                <span class="focus-queue-row__meta">
-                                    {{ medecinLabel(consultation) }}<template v-if="consultation.motif"> · {{ consultation.motif }}</template>
+                                <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="flex flex-wrap gap-1">
+                                    <Tag v-if="isNewPatient(consultation)" value="Nouveau patient" class="focus-queue-row__tag" severity="info" />
+                                    <Tag v-if="isInsured(consultation)" value="Assuré" class="focus-queue-row__tag" severity="secondary" />
+                                    <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" class="focus-queue-row__tag" />
                                 </span>
-                                <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="mt-1.5 flex flex-wrap gap-1">
-                                    <Tag v-if="isNewPatient(consultation)" value="Nouveau patient" size="small" severity="info" />
-                                    <Tag v-if="isInsured(consultation)" value="Assuré" size="small" severity="secondary" />
-                                    <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
+                                <span class="focus-queue-row__meta">
+                                    <span v-if="!isClosed(consultation)" class="shrink-0 font-semibold tabular-nums">Position {{ queuePositions.get(consultation.id) }}</span>
+                                    <span v-if="!isClosed(consultation)" aria-hidden="true">·</span>
+                                    <span class="min-w-0 truncate"
+                                        ><span class="tabular-nums">{{ formatTime(consultation.createdAt) }}</span> · {{ medecinLabel(consultation) }}<template v-if="consultation.motif"> · {{ consultation.motif }}</template></span
+                                    >
                                 </span>
                             </span>
                             <span class="flex shrink-0 flex-col items-end gap-1">
@@ -387,17 +390,18 @@ watch(
         </aside>
 
         <!-- Mobile : file d'attente -->
-        <Drawer v-model:visible="queueDrawerVisible" position="bottom" class="focus-medecin-queue-drawer" :style="{ height: 'min(78dvh, 640px)' }" :dismissableMask="true" :blockScroll="true">
+        <Drawer v-model:visible="queueDrawerVisible" position="bottom" class="focus-medecin-queue-drawer" :style="{ height: 'min(78dvh, 640px)' }" :pt="{ header: { class: '!py-2' } }" :dismissableMask="true" :blockScroll="true">
             <template #header>
                 <div>
-                    <p class="text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</p>
-                    <p class="text-xs text-surface-500">
-                        <span class="tabular-nums">{{ queueStats.pending }}</span> en attente · <span class="tabular-nums">{{ queueStats.completed }}</span> terminée{{ queueStats.completed > 1 ? 's' : '' }}
+                    <p class="!m-0 text-sm font-semibold text-surface-900 dark:text-surface-50">File d'attente</p>
+                    <p class="!m-0 text-xs leading-tight text-surface-500 dark:text-surface-400">
+                        <span class="whitespace-nowrap tabular-nums">{{ queueStats.pending }} en attente</span> ·
+                        <span class="whitespace-nowrap tabular-nums">{{ queueStats.completed }} terminée{{ queueStats.completed === 1 ? '' : 's' }}</span>
                     </p>
                 </div>
             </template>
 
-            <div class="mb-2 flex items-center justify-between gap-2 text-xs text-surface-500">
+            <div class="flex items-center justify-between gap-2 text-xs text-surface-500 dark:text-surface-400">
                 <label class="flex min-h-11 cursor-pointer items-center gap-2">
                     <ToggleSwitch v-model="showCompletedMedecin" />
                     <span>Afficher les terminées</span>
@@ -408,14 +412,19 @@ watch(
             <ul v-if="medecinQueue.length" class="custom-scrollbar m-0 max-h-[calc(78dvh-8rem)] list-none overflow-y-auto border-t border-surface-200 p-0 pb-4 dark:border-surface-700">
                 <li v-for="consultation in medecinQueue" :key="`mobile-q-${consultation.id}`">
                     <button type="button" class="focus-queue-row" :class="queueRowClass(consultation)" @click="selectConsultationFromQueue(consultation.id)">
-                        <span class="focus-queue-row__time">{{ formatTime(consultation.createdAt) }}</span>
-                        <span class="min-w-0 flex-1">
+                        <span class="flex min-w-0 flex-1 flex-col gap-0.5">
                             <span class="focus-queue-row__name">{{ patientLabel(consultation) }}</span>
-                            <span class="focus-queue-row__meta">{{ medecinLabel(consultation) }}</span>
-                            <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="mt-1.5 flex flex-wrap gap-1">
-                                <Tag v-if="isNewPatient(consultation)" value="Nouveau" size="small" severity="info" />
-                                <Tag v-if="isInsured(consultation)" value="Assuré" size="small" severity="secondary" />
-                                <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" size="small" />
+                            <span v-if="isNewPatient(consultation) || isInsured(consultation) || (allowInvoiceSettlement && isClosed(consultation))" class="flex flex-wrap gap-1">
+                                <Tag v-if="isNewPatient(consultation)" value="Nouveau patient" class="focus-queue-row__tag" severity="info" />
+                                <Tag v-if="isInsured(consultation)" value="Assuré" class="focus-queue-row__tag" severity="secondary" />
+                                <Tag v-if="allowInvoiceSettlement && isClosed(consultation)" :value="consultationInvoiceStatus(consultation).label" :severity="consultationInvoiceStatus(consultation).severity" class="focus-queue-row__tag" />
+                            </span>
+                            <span class="focus-queue-row__meta">
+                                <span v-if="!isClosed(consultation)" class="shrink-0 font-semibold tabular-nums">Position {{ queuePositions.get(consultation.id) }}</span>
+                                <span v-if="!isClosed(consultation)" aria-hidden="true">·</span>
+                                <span class="min-w-0 truncate"
+                                    ><span class="tabular-nums">{{ formatTime(consultation.createdAt) }}</span> · {{ medecinLabel(consultation) }}</span
+                                >
                             </span>
                         </span>
                         <span class="flex shrink-0 flex-col items-end gap-1">
@@ -478,10 +487,10 @@ watch(
 .focus-queue-row {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
+    gap: 0.5rem;
     width: 100%;
-    min-height: 3.25rem;
-    padding: 0.7rem 1rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.75rem;
     border: 0;
     border-bottom: 1px solid color-mix(in srgb, var(--surface-border) 70%, transparent);
     background: transparent;
@@ -504,20 +513,11 @@ watch(
     box-shadow: inset 3px 0 0 var(--primary-color);
 }
 
-.focus-queue-row__time {
-    flex-shrink: 0;
-    width: 2.75rem;
-    padding-top: 0.1rem;
-    font-size: 0.75rem;
-    font-variant-numeric: tabular-nums;
-    color: var(--text-color-secondary);
-}
-
 .focus-queue-row__name {
     display: block;
     font-size: 0.875rem;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.25;
     color: var(--text-color);
     overflow-wrap: anywhere;
 }
@@ -528,13 +528,20 @@ watch(
 }
 
 .focus-queue-row__meta {
-    display: block;
-    margin-top: 0.1rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
     white-space: nowrap;
     font-size: 0.75rem;
+    line-height: 1.25;
     color: var(--text-color-secondary);
+}
+
+.focus-queue-row__tag {
+    padding: 0.125rem 0.375rem;
+    white-space: nowrap;
+    font-size: 0.6875rem;
+    line-height: 1.25;
 }
 
 .focus-queue-row__more {

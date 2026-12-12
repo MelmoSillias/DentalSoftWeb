@@ -6,7 +6,7 @@ import Galleria from 'primevue/galleria';
 import InputText from 'primevue/inputtext';
 import ProgressBar from 'primevue/progressbar';
 import Select from 'primevue/select';
-import { computed, onBeforeUnmount, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, useId } from 'vue';
 import { filePrefix } from '@/config.js';
 
 const props = defineProps({
@@ -53,6 +53,7 @@ const typeOptions = [
     { label: 'Autre', value: 'Autre' }
 ];
 
+const documentFieldId = useId();
 const showDialog = ref(false);
 const dialogMode = ref('add');
 const editingIndex = ref(null);
@@ -460,43 +461,57 @@ onBeforeUnmount(() => {
             </div>
         </div>
 
-        <AppDialog v-model:visible="showDialog" :title="dialogTitle" icon="pi pi-file" icon-tone="primary" size="lg" cancel-label="Annuler" confirm-label="Enregistrer" confirm-icon="pi pi-check" @cancel="showDialog = false" @confirm="saveDraft">
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <div class="space-y-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Type</label>
-                    <Select :options="typeOptions" optionLabel="label" optionValue="value" :modelValue="draftDocument.type" @update:modelValue="(v) => (draftDocument.type = v)" class="w-full" />
+        <AppDialog v-model:visible="showDialog" :title="dialogTitle" icon="pi pi-paperclip" size="md" confirm-label="Enregistrer" @confirm="saveDraft">
+            <div class="grid gap-4 sm:grid-cols-[2fr_3fr]">
+                <div class="grid min-w-0 gap-1.5">
+                    <label :for="`${documentFieldId}-type`" class="text-sm font-medium text-surface-700 dark:text-surface-200">Type de document</label>
+                    <Select v-model="draftDocument.type" :input-id="`${documentFieldId}-type`" :options="typeOptions" option-label="label" option-value="value" class="w-full" />
                 </div>
-                <div class="space-y-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Titre</label>
-                    <InputText v-model="draftDocument.libelle" class="w-full" />
+                <div class="grid min-w-0 gap-1.5">
+                    <label :for="`${documentFieldId}-title`" class="text-sm font-medium text-surface-700 dark:text-surface-200">Titre</label>
+                    <InputText :id="`${documentFieldId}-title`" v-model="draftDocument.libelle" placeholder="Ex. : Radiographie panoramique" class="w-full" />
                 </div>
-                <div class="space-y-2 lg:col-span-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Fichiers</label>
-                    <FileUpload mode="basic" chooseLabel="Selectionner" :customUpload="true" :multiple="true" class="mt-2" @select="onDraftFilesSelect" @clear="onDraftFilesClear" />
-                    <div v-if="draftDocument.files.length" class="mt-3 space-y-2">
-                        <div
-                            v-for="(file, fileIdx) in draftDocument.files"
-                            :key="fileIdx"
-                            class="flex items-center justify-between rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-2 text-xs text-surface-600 dark:text-surface-300"
-                        >
-                            <span class="truncate">{{ file.name }}</span>
-                            <Button icon="pi pi-times" text rounded size="small" @click="removeDraftFile(fileIdx)" />
+            </div>
+
+            <section :aria-labelledby="`${documentFieldId}-files`" class="mt-5 space-y-3 rounded-lg border border-surface-200 bg-surface-50 p-3 dark:border-surface-700 dark:bg-surface-800/40 sm:p-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex min-w-0 items-start gap-3">
+                        <i class="pi pi-image mt-0.5 text-surface-500 dark:text-surface-400" aria-hidden="true"></i>
+                        <div class="min-w-0">
+                            <h3 :id="`${documentFieldId}-files`" class="!m-0 text-sm font-semibold text-surface-900 dark:text-surface-100">Images et fichiers</h3>
+                            <p class="!mb-0 !mt-0.5 text-xs text-surface-600 dark:text-surface-400">Vous pouvez sélectionner plusieurs fichiers.</p>
                         </div>
                     </div>
+                    <FileUpload mode="basic" choose-label="Choisir des fichiers" :choose-button-props="{ size: 'small', outlined: true }" custom-upload multiple @select="onDraftFilesSelect" @clear="onDraftFilesClear">
+                        <template #filelabel><span hidden></span></template>
+                    </FileUpload>
                 </div>
-                <div class="space-y-2 lg:col-span-2">
-                    <label class="text-sm font-medium text-surface-700 dark:text-surface-300">Lien externe</label>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <InputText v-model="draftUrlInput" class="flex-1 min-w-[200px]" />
-                        <Button label="Ajouter" icon="pi pi-plus" size="small" @click="addDraftUrl" />
-                    </div>
-                    <div v-if="draftDocument.urls.length" class="mt-3 space-y-2">
-                        <div v-for="(url, urlIdx) in draftDocument.urls" :key="urlIdx" class="flex items-center justify-between rounded-lg border border-surface-200 dark:border-surface-700 px-3 py-2 text-xs text-surface-600 dark:text-surface-300">
-                            <span class="truncate">{{ url }}</span>
-                            <Button icon="pi pi-times" text rounded size="small" @click="removeDraftUrl(urlIdx)" />
+
+                <ul v-if="draftDocument.files.length" class="m-0 list-none divide-y divide-surface-200 rounded-md border border-surface-200 bg-surface-0 p-0 dark:divide-surface-700 dark:border-surface-700 dark:bg-surface-900">
+                    <li v-for="(file, fileIdx) in draftDocument.files" :key="fileIdx" class="flex items-center gap-3 px-2.5 py-1.5">
+                        <i :class="['pi shrink-0 text-surface-500 dark:text-surface-400', file.type?.startsWith('image/') ? 'pi-image' : getDocumentIcon(getExtension(file.name))]" aria-hidden="true"></i>
+                        <div class="min-w-0 flex-1">
+                            <span class="block truncate text-sm font-medium text-surface-800 dark:text-surface-200" :title="file.name">{{ file.name }}</span>
+                            <span class="block text-xs text-surface-500 dark:text-surface-400">{{ formatBytes(file.size) }}</span>
                         </div>
-                    </div>
+                        <Button icon="pi pi-times" severity="secondary" text rounded size="small" class="shrink-0" :aria-label="`Retirer le fichier ${file.name}`" @click="removeDraftFile(fileIdx)" />
+                    </li>
+                </ul>
+            </section>
+
+            <div class="mt-5 grid gap-1.5">
+                <label :for="`${documentFieldId}-url`" class="text-sm font-medium text-surface-700 dark:text-surface-200"> Lien externe <span class="ml-1 text-xs font-normal text-surface-500 dark:text-surface-400">Facultatif</span> </label>
+                <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <InputText :id="`${documentFieldId}-url`" v-model="draftUrlInput" placeholder="https://…" class="w-full" @keydown.enter.prevent="addDraftUrl" />
+                    <Button label="Ajouter le lien" icon="pi pi-plus" severity="secondary" outlined size="small" @click="addDraftUrl" />
                 </div>
+                <ul v-if="draftDocument.urls.length" class="m-0 mt-1 list-none divide-y divide-surface-200 rounded-md border border-surface-200 p-0 dark:divide-surface-700 dark:border-surface-700">
+                    <li v-for="(url, urlIdx) in draftDocument.urls" :key="urlIdx" class="flex items-center gap-3 px-2.5 py-1.5">
+                        <i class="pi pi-link shrink-0 text-surface-500 dark:text-surface-400" aria-hidden="true"></i>
+                        <span class="min-w-0 flex-1 truncate text-sm text-surface-700 dark:text-surface-200" :title="url">{{ url }}</span>
+                        <Button icon="pi pi-times" severity="secondary" text rounded size="small" class="shrink-0" :aria-label="`Retirer le lien ${url}`" @click="removeDraftUrl(urlIdx)" />
+                    </li>
+                </ul>
             </div>
         </AppDialog>
 
